@@ -28,7 +28,7 @@ const KEYS = [
         [['e'], 'edit in your editor'],
         [['Ctrl-o'], 'open another file'],
         [['H', 'L'], 'back / forward between files'],
-        [['Ctrl-r'], 'reload'],
+        [['r', 'Ctrl-r'], 'reload'],
         [[':'], 'command window (Tab completes)'],
         [['?'], 'toggle this help'],
         [['q'], 'quit'],

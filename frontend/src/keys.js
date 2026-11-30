@@ -90,6 +90,7 @@ export function initKeys({openFile, reload, edit, back, forward}) {
             case ']': if (repeated(']')) toc.jump(1); break;
             case '[': if (repeated('[')) toc.jump(-1); break;
             case 'e': edit(); break;
+            case 'r': reload(); break;
             case 'H': back(); break;
             case 'L': forward(); break;
             case 't': toc.open(); break;

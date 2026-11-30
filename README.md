@@ -179,7 +179,7 @@ Useful selectors: `.markdown-body` (the document), `pre.chroma` (code; token cla
 | `e` | edit the file in your editor (the view reloads on save) |
 | `Ctrl-o` | open another file |
 | `H` / `L` | back / forward between files (followed links, `Ctrl-o`) |
-| `Ctrl-r` | reload |
+| `r` / `Ctrl-r` | reload the file and settings |
 | `t` | table of contents (`j`/`k` to move, `Enter` to jump); as a sidebar, `t` again focuses it, `t`/`Esc` hides it |
 | `]]` / `[[` | next / previous heading |
 | `:` | command window (see [Commands](#commands)) |
