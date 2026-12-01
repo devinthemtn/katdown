@@ -222,6 +222,46 @@ func TestRenderHighlight(t *testing.T) {
 	}
 }
 
+func TestRenderHighlightTags(t *testing.T) {
+	// The default @tag pattern from config.Defaults.
+	tags := []*regexp.Regexp{regexp.MustCompile(`\B@\w+(?:-\w+)*`)}
+	tests := []struct {
+		name, src string
+		want      []string
+		not       []string
+	}{
+		{"tags", "ping @alice and @needs-review.", []string{
+			`ping <span class="katdown-highlight">@alice</span> and <span class="katdown-highlight">@needs-review</span>.`,
+		}, nil},
+		{"start of line", "@bob hi", []string{`<span class="katdown-highlight">@bob</span> hi`}, nil},
+		{"in parens", "(@carol)", []string{`(<span class="katdown-highlight">@carol</span>)`}, nil},
+		{"trailing hyphen", "@dave-", []string{`<span class="katdown-highlight">@dave</span>-`}, nil},
+		{"email", "mail someone@example.com", nil, []string{"katdown-highlight"}},
+		{"bare at", "a @ b", nil, []string{"katdown-highlight"}},
+		{"word before", "foo@bar", nil, []string{"katdown-highlight"}},
+		{"escaped", `not \@this`, []string{"not @this"}, []string{"katdown-highlight"}},
+		{"code span", "`@x`", []string{"<code>@x</code>"}, []string{"katdown-highlight"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out, err := Render([]byte(tt.src), Options{Highlights: tags})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, w := range tt.want {
+				if !strings.Contains(out, w) {
+					t.Errorf("output missing %q:\n%s", w, out)
+				}
+			}
+			for _, n := range tt.not {
+				if strings.Contains(out, n) {
+					t.Errorf("output should not contain %q:\n%s", n, out)
+				}
+			}
+		})
+	}
+}
+
 func TestRenderHighlightOverlapping(t *testing.T) {
 	res := []*regexp.Regexp{regexp.MustCompile(`TODO`), regexp.MustCompile(`TODO:? \w+`)}
 	out, err := Render([]byte("x TODO: fix y"), Options{Highlights: res})

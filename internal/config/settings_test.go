@@ -147,8 +147,9 @@ func writeSettings(t *testing.T, data string) {
 }
 
 func TestHighlightSettings(t *testing.T) {
-	if res := Defaults().HighlightPatterns(); len(res) != 1 || !res[0].MatchString("say {hello}") {
-		t.Errorf("default highlight patterns = %v; want one matching {hello}", res)
+	if res := Defaults().HighlightPatterns(); len(res) != 2 || !res[0].MatchString("say {hello}") ||
+		!res[1].MatchString("ping @alice") || res[1].MatchString("me@example.com") {
+		t.Errorf("default highlight patterns = %v; want {hello} and @alice but not emails", res)
 	}
 
 	s, err := ParseSettings("[highlight]\npatterns = []\n")

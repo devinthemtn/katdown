@@ -98,7 +98,7 @@ func Defaults() Settings {
 	s.Code.Light = "github"
 	s.Window.Width = 960
 	s.Window.Height = 900
-	s.Highlight.Patterns = []string{`\{[^{}]+\}`}
+	s.Highlight.Patterns = []string{`\{[^{}]+\}`, `\B@\w+(?:-\w+)*`}
 	s.TOC.Style = "overlay"
 	return s
 }

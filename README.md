@@ -115,7 +115,7 @@ width = 960
 height = 900
 
 [highlight]
-patterns = ['\{[^{}]+\}']    # regular expressions (Go syntax); [] turns highlighting off
+patterns = ['\{[^{}]+\}', '\B@\w+(?:-\w+)*']  # regular expressions (Go syntax); [] turns highlighting off
 color = ""                     # CSS color; empty uses the theme's --highlight
 
 [editor]
@@ -128,7 +128,7 @@ unsafe = false                 # true always keeps raw HTML, like -html; only if
 style = "overlay"              # or "sidebar": a panel on the left that stays open while you read
 ```
 
-By default, anything in `{curly braces}` is highlighted, which suits templates and placeholders. Add patterns to mark other words, e.g. `patterns = ['\{[^{}]+\}', '\bTODO\b']`, using single quotes so backslashes are kept. Code, math and URLs are never highlighted, and `\{x}` skips one occurrence.
+By default, anything in `{curly braces}` is highlighted, which suits templates and placeholders, and so are `@tags` such as `@alice` or `@needs-review` (an `@` right after a letter or digit, as in an email address, doesn't count). Add patterns to mark other words, e.g. `patterns = ['\{[^{}]+\}', '\B@\w+(?:-\w+)*', '\bTODO\b']`, using single quotes so backslashes are kept. Code, math and URLs are never highlighted, and `\{x}` or `\@x` skips one occurrence.
 
 ### Callouts
 
