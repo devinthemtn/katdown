@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Highlight groups: each `[highlight.<name>]` table in `config.toml` has its own `patterns` and `color`, so different kinds of text can be highlighted in different colors. A group without a color uses the `[highlight]` one.
+
+### Changed
+
+- `@tags` are now light blue, in a built-in `[highlight.tags]` group. Set its `color` to change it, or `patterns = []` to turn tags off. If you added the `@tag` pattern to `[highlight] patterns` for 2.8.0, remove it again, or tags stay the `[highlight]` color.
+
 ## 2.8.0 — 2026-11-30
 
 ### Added

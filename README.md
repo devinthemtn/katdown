@@ -115,8 +115,12 @@ width = 960
 height = 900
 
 [highlight]
-patterns = ['\{[^{}]+\}', '\B@\w+(?:-\w+)*']  # regular expressions (Go syntax); [] turns highlighting off
+patterns = ['\{[^{}]+\}']    # regular expressions (Go syntax); [] turns highlighting off
 color = ""                     # CSS color; empty uses the theme's --highlight
+
+[highlight.tags]               # another group, with its own color
+patterns = ['\B@\w+(?:-\w+)*']
+color = ""                     # empty uses the theme's light blue
 
 [editor]
 command = ""                   # editor for the e key, e.g. "code --wait"; empty uses $VISUAL
@@ -128,7 +132,9 @@ unsafe = false                 # true always keeps raw HTML, like -html; only if
 style = "overlay"              # or "sidebar": a panel on the left that stays open while you read
 ```
 
-By default, anything in `{curly braces}` is highlighted, which suits templates and placeholders, and so are `@tags` such as `@alice` or `@needs-review` (an `@` right after a letter or digit, as in an email address, doesn't count). Add patterns to mark other words, e.g. `patterns = ['\{[^{}]+\}', '\B@\w+(?:-\w+)*', '\bTODO\b']`, using single quotes so backslashes are kept. Code, math and URLs are never highlighted, and `\{x}` or `\@x` skips one occurrence.
+By default, anything in `{curly braces}` is highlighted, which suits templates and placeholders. Add patterns to mark other words, e.g. `patterns = ['\{[^{}]+\}', '\bTODO\b']`, using single quotes so backslashes are kept. Code, math and URLs are never highlighted, and `\{x}` skips one occurrence.
+
+Each `[highlight.<name>]` table is another group of patterns with its own `color`; a group without one uses the `[highlight]` color. The built-in `tags` group marks `@tags` such as `@alice` or `@needs-review` in light blue (an `@` right after a letter or digit, as in an email address, doesn't count, and `\@x` skips one). Set its `color` to recolor tags, or `patterns = []` to turn them off. Add your own groups the same way, e.g. a `[highlight.todo]` table with `patterns = ['\bTODO\b', '\bFIXME\b']` and `color = "orange"`.
 
 ### Callouts
 
@@ -162,7 +168,7 @@ The default look uses the bundled Inter and JetBrains Mono fonts, with a dark an
 
 If `style.css` exists in the config folder, it **replaces** the built-in style. Run `-makestyle` to get a full copy of the default to edit; delete the file to go back to the default. The palette is a set of CSS variables at the top of the file (Mermaid diagrams use them too), with the light palette under `:root[data-theme="light"]`. The settings still apply on top of a custom `style.css`: they set `data-theme` on `<html>`, the `--font-body`, `--font-mono`, `--font-size` and `--content-width` variables, and the code colors (which a `style.css` can override).
 
-Useful selectors: `.markdown-body` (the document), `pre.chroma` (code; token classes come from [chroma](https://github.com/alecthomas/chroma)), `pre.mermaid`, `mark.katdown-match` / `mark.katdown-match.current` (search hits), `#katdown-cmdline` (the search bar), `#katdown-command` (the `:` window; `li.selected`, `.msg.error`), `#katdown-help` (the `?` overlay), `#katdown-toc` (the `t` contents; `#katdown-toc.sidebar` with `style = "sidebar"`, which pads `body.katdown-toc-sidebar` by `--toc-width`, default `18rem`), `.math` / `.katex` (formulas), `.katdown-highlight` (highlighted words), `.callout` / `.callout-<type>` / `.callout-title` / `.callout-icon` (callouts; set `--callout-color` to recolour one), `.katdown-frontmatter` (the front matter; `display: none` hides it).
+Useful selectors: `.markdown-body` (the document), `pre.chroma` (code; token classes come from [chroma](https://github.com/alecthomas/chroma)), `pre.mermaid`, `mark.katdown-match` / `mark.katdown-match.current` (search hits), `#katdown-cmdline` (the search bar), `#katdown-command` (the `:` window; `li.selected`, `.msg.error`), `#katdown-help` (the `?` overlay), `#katdown-toc` (the `t` contents; `#katdown-toc.sidebar` with `style = "sidebar"`, which pads `body.katdown-toc-sidebar` by `--toc-width`, default `18rem`), `.math` / `.katex` (formulas), `.katdown-highlight` (highlighted words; `.katdown-highlight-<name>` for a `[highlight.<name>]` group, which sets `--highlight` to recolour it), `.callout` / `.callout-<type>` / `.callout-title` / `.callout-icon` (callouts; set `--callout-color` to recolour one), `.katdown-frontmatter` (the front matter; `display: none` hides it).
 
 ## Keys
 

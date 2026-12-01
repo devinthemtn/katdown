@@ -188,7 +188,7 @@ func (a *App) GetDocument() Document {
 	dark, light := settings.CodeCSS()
 	doc := Document{
 		// The settings' variables come last so they apply to a custom style.css too.
-		CSS:       css + "\n" + settings.CSSVars() + settings.CalloutCSS(),
+		CSS:       css + "\n" + settings.CSSVars() + settings.CalloutCSS() + settings.HighlightCSS(),
 		CustomCSS: custom,
 		Theme:     settings.Theme,
 		TOC:       settings.TOC.Style,
@@ -214,7 +214,7 @@ func (a *App) GetDocument() Document {
 		src = svx.Prepare(src, p)
 	}
 	html, err := render.Render(src, render.Options{
-		Highlights: settings.HighlightPatterns(),
+		Highlights: settings.Highlights(),
 		Callouts:   settings.CalloutTypes(),
 		RawHTML:    a.rawHTML || settings.HTML.Unsafe,
 	})

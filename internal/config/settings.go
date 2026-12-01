@@ -43,11 +43,8 @@ type Settings struct {
 		Width  int `toml:"width"`
 		Height int `toml:"height"`
 	} `toml:"window"`
-	Highlight struct {
-		Patterns []string `toml:"patterns"` // Go regular expressions
-		Color    string   `toml:"color"`    // empty: the theme's --highlight
-	} `toml:"highlight"`
-	Editor struct {
+	Highlight HighlightSettings `toml:"highlight"`
+	Editor    struct {
 		Command string `toml:"command"` // empty: $VISUAL, then the OS default
 	} `toml:"editor"`
 	HTML struct {
@@ -66,6 +63,123 @@ type CalloutSettings struct {
 	Color string `toml:"color"` // CSS color
 	Icon  string `toml:"icon"`
 	Title string `toml:"title"`
+}
+
+// HighlightSettings is the [highlight] table: its patterns and color, plus a
+// [highlight.<name>] table for each further group with a color of its own.
+type HighlightSettings struct {
+	Patterns []string // Go regular expressions
+	Color    string   // empty: the theme's --highlight
+	Groups   map[string]HighlightGroup
+	errs     []error // problems found by UnmarshalTOML, reported by validate
+}
+
+// HighlightGroup is one [highlight.<name>] table. An empty Color uses the
+// built-in color for that name, if there is one, and otherwise the
+// [highlight] color.
+type HighlightGroup struct {
+	Patterns []string
+	Color    string
+}
+
+// tagPattern matches @tags such as @alice or @needs-review, but not the @ of
+// an email address.
+const tagPattern = `\B@\w+(?:-\w+)*`
+
+// highlightColors are the built-in groups' colors per theme.
+var highlightColors = []struct{ name, dark, light string }{
+	{"tags", "#7dcfff", "#0277bd"},
+}
+
+// UnmarshalTOML decodes [highlight] on top of the defaults already in h: a
+// group's table only changes the keys it sets. Bad values are kept in h.errs
+// for validate, so the rest of the file still applies.
+func (h *HighlightSettings) UnmarshalTOML(data any) error {
+	bad := func(key string, err string) {
+		h.errs = append(h.errs, fmt.Errorf("%s: %s", key, err))
+	}
+	m, ok := data.(map[string]any)
+	if !ok {
+		bad("highlight", "want a table")
+		return nil
+	}
+	setPatterns := func(key string, v any, dst *[]string) {
+		list, ok := v.([]any)
+		if !ok {
+			bad(key, "want a list of strings")
+			return
+		}
+		out := []string{}
+		for _, p := range list {
+			str, ok := p.(string)
+			if !ok {
+				bad(key, "want a list of strings")
+				return
+			}
+			out = append(out, str)
+		}
+		*dst = out
+	}
+	setColor := func(key string, v any, dst *string) {
+		if c, ok := v.(string); ok {
+			*dst = c
+		} else {
+			bad(key, "want a string")
+		}
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := m[k]
+		switch k {
+		case "patterns":
+			setPatterns("highlight.patterns", v, &h.Patterns)
+			continue
+		case "color":
+			setColor("highlight.color", v, &h.Color)
+			continue
+		}
+		key := "highlight." + k
+		t, ok := v.(map[string]any)
+		if !ok {
+			h.errs = append(h.errs, fmt.Errorf("unknown setting %q", key))
+			continue
+		}
+		name := strings.ToLower(strings.TrimSpace(k))
+		if name == "patterns" || name == "color" || !calloutName.MatchString(name) {
+			bad(key, "a group name may only use a-z, 0-9 and -")
+			continue
+		}
+		g := h.Groups[name]
+		for gk, gv := range t {
+			switch gk {
+			case "patterns":
+				setPatterns(key+".patterns", gv, &g.Patterns)
+			case "color":
+				setColor(key+".color", gv, &g.Color)
+			default:
+				h.errs = append(h.errs, fmt.Errorf("unknown setting %q", key+"."+gk))
+			}
+		}
+		if h.Groups == nil {
+			h.Groups = map[string]HighlightGroup{}
+		}
+		h.Groups[name] = g
+	}
+	return nil
+}
+
+// groupNames returns the highlight group names in order.
+func (h HighlightSettings) groupNames() []string {
+	names := make([]string, 0, len(h.Groups))
+	for k := range h.Groups {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	return names
 }
 
 type FontSettings struct {
@@ -98,7 +212,8 @@ func Defaults() Settings {
 	s.Code.Light = "github"
 	s.Window.Width = 960
 	s.Window.Height = 900
-	s.Highlight.Patterns = []string{`\{[^{}]+\}`, `\B@\w+(?:-\w+)*`}
+	s.Highlight.Patterns = []string{`\{[^{}]+\}`}
+	s.Highlight.Groups = map[string]HighlightGroup{"tags": {Patterns: []string{tagPattern}}}
 	s.TOC.Style = "overlay"
 	return s
 }
@@ -195,18 +310,34 @@ func (s *Settings) validate() []error {
 		bad("window.height", s.Window.Height, "want 200 to 10000")
 		s.Window.Height = d.Window.Height
 	}
-	var patterns []string
-	for _, p := range s.Highlight.Patterns {
-		if _, err := regexp.Compile(p); err != nil {
-			bad("highlight.patterns", fmt.Sprintf("%q", p), err.Error())
-			continue
+	errs = append(errs, s.Highlight.errs...)
+	s.Highlight.errs = nil
+	validPatterns := func(key string, list []string) []string {
+		var out []string
+		for _, p := range list {
+			if _, err := regexp.Compile(p); err != nil {
+				bad(key, fmt.Sprintf("%q", p), err.Error())
+				continue
+			}
+			out = append(out, p)
 		}
-		patterns = append(patterns, p)
+		return out
 	}
-	s.Highlight.Patterns = patterns
-	if c := s.Highlight.Color; c != "" && !cssColor.MatchString(c) {
-		bad("highlight.color", fmt.Sprintf("%q", c), `want a CSS color like "#e0af68" or "orange"`)
-		s.Highlight.Color = d.Highlight.Color
+	validColor := func(key, c string) string {
+		if c != "" && !cssColor.MatchString(c) {
+			bad(key, fmt.Sprintf("%q", c), `want a CSS color like "#e0af68" or "orange"`)
+			return ""
+		}
+		return c
+	}
+	s.Highlight.Patterns = validPatterns("highlight.patterns", s.Highlight.Patterns)
+	s.Highlight.Color = validColor("highlight.color", s.Highlight.Color)
+	for name, g := range s.Highlight.Groups {
+		key := "highlight." + name
+		s.Highlight.Groups[name] = HighlightGroup{
+			Patterns: validPatterns(key+".patterns", g.Patterns),
+			Color:    validColor(key+".color", g.Color),
+		}
 	}
 	var callouts map[string]CalloutSettings
 	for raw, c := range s.Callouts {
@@ -240,16 +371,47 @@ func (s *Settings) validate() []error {
 	return errs
 }
 
-// HighlightPatterns returns the compiled highlight patterns; invalid ones
-// were already dropped by LoadSettings.
-func (s Settings) HighlightPatterns() []*regexp.Regexp {
-	var res []*regexp.Regexp
-	for _, p := range s.Highlight.Patterns {
-		if re, err := regexp.Compile(p); err == nil {
-			res = append(res, re)
+// Highlights returns the compiled highlight groups for render: the
+// [highlight] patterns first, then each named group in name order. Invalid
+// patterns were already dropped by LoadSettings.
+func (s Settings) Highlights() []render.Highlight {
+	compile := func(list []string) []*regexp.Regexp {
+		var res []*regexp.Regexp
+		for _, p := range list {
+			if re, err := regexp.Compile(p); err == nil {
+				res = append(res, re)
+			}
+		}
+		return res
+	}
+	var out []render.Highlight
+	if res := compile(s.Highlight.Patterns); len(res) > 0 {
+		out = append(out, render.Highlight{Patterns: res})
+	}
+	for _, name := range s.Highlight.groupNames() {
+		if res := compile(s.Highlight.Groups[name].Patterns); len(res) > 0 {
+			out = append(out, render.Highlight{Name: name, Patterns: res})
 		}
 	}
-	return res
+	return out
+}
+
+// HighlightCSS colors each highlight group by setting --highlight on its
+// spans, which the stylesheet's .katdown-highlight rule reads. It comes after
+// the stylesheet, so it works with a custom style.css too.
+func (s Settings) HighlightCSS() string {
+	var b strings.Builder
+	for _, c := range highlightColors {
+		fmt.Fprintf(&b, ":root .katdown-highlight-%s { --highlight: %s; }\n", c.name, c.dark)
+		fmt.Fprintf(&b, ":root[data-theme=\"light\"] .katdown-highlight-%s { --highlight: %s; }\n", c.name, c.light)
+	}
+	for _, name := range s.Highlight.groupNames() {
+		if c := s.Highlight.Groups[name].Color; c != "" {
+			// Beats the built-in rules above in both themes.
+			fmt.Fprintf(&b, ":root[data-theme] .katdown-highlight-%s { --highlight: %s; }\n", name, c)
+		}
+	}
+	return b.String()
 }
 
 // CSSVars returns a rule that sets the stylesheet variables these settings

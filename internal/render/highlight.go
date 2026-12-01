@@ -12,19 +12,27 @@ import (
 	"github.com/yuin/goldmark/util"
 )
 
+// Highlight is a group of patterns whose matches share a color. They are
+// wrapped in <span class="katdown-highlight">, with a katdown-highlight-<Name>
+// class added when Name is set; Name must be a CSS class-safe [a-z0-9-] word.
+type Highlight struct {
+	Name     string
+	Patterns []*regexp.Regexp
+}
+
 // highlight wraps document text matching the configured patterns in
-// <span class="katdown-highlight">. Code, math, autolinks, image alt text and
-// raw HTML are left alone, and a match preceded by a backslash (\{x}) is
-// not highlighted.
+// highlight spans. Code, math, autolinks, image alt text and raw HTML are
+// left alone, and a match preceded by a backslash (\{x}) is not highlighted.
 type highlight struct{}
 
-// highlightKey holds the []*regexp.Regexp for one Render call.
+// highlightKey holds the []Highlight for one Render call.
 var highlightKey = parser.NewContextKey()
 
 var kindHighlight = ast.NewNodeKind("Highlight")
 
 type highlightNode struct {
 	ast.BaseInline
+	name string // the group's Name
 }
 
 func (n *highlightNode) Kind() ast.NodeKind { return kindHighlight }
@@ -40,8 +48,8 @@ func (highlight) Extend(m goldmark.Markdown) {
 }
 
 func (highlight) Transform(doc *ast.Document, reader text.Reader, pc parser.Context) {
-	patterns, _ := pc.Get(highlightKey).([]*regexp.Regexp)
-	if len(patterns) == 0 {
+	groups, _ := pc.Get(highlightKey).([]Highlight)
+	if !slices.ContainsFunc(groups, func(g Highlight) bool { return len(g.Patterns) > 0 }) {
 		return
 	}
 	var texts []*ast.Text
@@ -67,13 +75,16 @@ func (highlight) Transform(doc *ast.Document, reader text.Reader, pc parser.Cont
 			!texts[n-1].SoftLineBreak() && !texts[n-1].HardLineBreak() {
 			n++
 		}
-		highlightRun(texts[:n], src, patterns)
+		highlightRun(texts[:n], src, groups)
 		texts = texts[n:]
 	}
 }
 
+// match is one highlighted range of a run's text, from groups[group].
+type match struct{ start, end, group int }
+
 // highlightRun replaces adjacent text nodes with plain and highlighted pieces.
-func highlightRun(run []*ast.Text, src []byte, patterns []*regexp.Regexp) {
+func highlightRun(run []*ast.Text, src []byte, groups []Highlight) {
 	var value []byte
 	starts := make([]int, len(run)) // offset of each node in value
 	for i, t := range run {
@@ -89,25 +100,29 @@ func highlightRun(run []*ast.Text, src []byte, patterns []*regexp.Regexp) {
 		return run[i].Segment.Start + off - starts[i]
 	}
 
-	// Match ranges from every pattern, merged where they overlap.
-	var ranges [][]int
-	for _, re := range patterns {
-		for _, m := range re.FindAllIndex(value, -1) {
-			p := srcPos(m[0])
-			if m[0] < m[1] && (p == 0 || src[p-1] != '\\') {
-				ranges = append(ranges, m)
+	// Match ranges from every pattern, merged where they overlap, or touch
+	// within one group. A merged range takes the group of the match that
+	// starts first, or of the earlier group when two start together.
+	var ranges []match
+	for g, h := range groups {
+		for _, re := range h.Patterns {
+			for _, m := range re.FindAllIndex(value, -1) {
+				p := srcPos(m[0])
+				if m[0] < m[1] && (p == 0 || src[p-1] != '\\') {
+					ranges = append(ranges, match{m[0], m[1], g})
+				}
 			}
 		}
 	}
 	if len(ranges) == 0 {
 		return
 	}
-	slices.SortFunc(ranges, func(a, b []int) int { return a[0] - b[0] })
+	slices.SortStableFunc(ranges, func(a, b match) int { return a.start - b.start })
 	merged := ranges[:1]
 	for _, r := range ranges[1:] {
-		last := merged[len(merged)-1]
-		if r[0] <= last[1] {
-			last[1] = max(last[1], r[1])
+		last := &merged[len(merged)-1]
+		if r.start < last.end || (r.start == last.end && r.group == last.group) {
+			last.end = max(last.end, r.end)
 		} else {
 			merged = append(merged, r)
 		}
@@ -119,26 +134,26 @@ func highlightRun(run []*ast.Text, src []byte, patterns []*regexp.Regexp) {
 	for i, t := range run {
 		lo, hi := starts[i], starts[i]+t.Segment.Len()
 		for pos := lo; pos < hi; {
-			for m < len(merged) && merged[m][1] <= pos {
+			for m < len(merged) && merged[m].end <= pos {
 				m++
 			}
-			inside := m < len(merged) && merged[m][0] <= pos
+			inside := m < len(merged) && merged[m].start <= pos
 			stop := hi
 			if m < len(merged) {
 				if inside {
-					stop = min(hi, merged[m][1])
+					stop = min(hi, merged[m].end)
 				} else {
-					stop = min(hi, merged[m][0])
+					stop = min(hi, merged[m].start)
 				}
 			}
 			piece := newPiece(t, pos-lo, stop-lo)
 			if inside {
 				if h == nil {
-					h = &highlightNode{}
+					h = &highlightNode{name: groups[merged[m].group].Name}
 					parent.InsertBefore(parent, t, h)
 				}
 				h.AppendChild(h, piece)
-				if stop == merged[m][1] {
+				if stop == merged[m].end {
 					h = nil
 				}
 			} else {
@@ -166,10 +181,13 @@ func newPiece(t *ast.Text, start, stop int) *ast.Text {
 
 func (highlight) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(kindHighlight, func(w util.BufWriter, src []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if entering {
-			w.WriteString(`<span class="katdown-highlight">`)
-		} else {
+		switch name := n.(*highlightNode).name; {
+		case !entering:
 			w.WriteString("</span>")
+		case name != "":
+			w.WriteString(`<span class="katdown-highlight katdown-highlight-` + name + `">`)
+		default:
+			w.WriteString(`<span class="katdown-highlight">`)
 		}
 		return ast.WalkContinue, nil
 	})

@@ -147,14 +147,16 @@ func writeSettings(t *testing.T, data string) {
 }
 
 func TestHighlightSettings(t *testing.T) {
-	if res := Defaults().HighlightPatterns(); len(res) != 2 || !res[0].MatchString("say {hello}") ||
-		!res[1].MatchString("ping @alice") || res[1].MatchString("me@example.com") {
-		t.Errorf("default highlight patterns = %v; want {hello} and @alice but not emails", res)
+	hs := Defaults().Highlights()
+	if len(hs) != 2 || hs[0].Name != "" || !hs[0].Patterns[0].MatchString("say {hello}") ||
+		hs[1].Name != "tags" || !hs[1].Patterns[0].MatchString("ping @alice") ||
+		hs[1].Patterns[0].MatchString("me@example.com") {
+		t.Errorf("default highlights = %+v; want {hello}, then tags matching @alice but not emails", hs)
 	}
 
 	s, err := ParseSettings("[highlight]\npatterns = []\n")
-	if err != nil || len(s.HighlightPatterns()) != 0 {
-		t.Errorf("patterns = [] gave %v, %v; want none", s.Highlight.Patterns, err)
+	if hs := s.Highlights(); err != nil || len(hs) != 1 || hs[0].Name != "tags" {
+		t.Errorf("patterns = [] gave %+v, %v; want only the tags group", hs, err)
 	}
 
 	s, err = ParseSettings("[highlight]\npatterns = ['TODO', '(unclosed']\ncolor = \"orange\"\n")
@@ -171,6 +173,71 @@ func TestHighlightSettings(t *testing.T) {
 	s, err = ParseSettings("[highlight]\ncolor = \"red; } body { display: none\"\n")
 	if err == nil || s.Highlight.Color != "" {
 		t.Errorf("unsafe color accepted: %q, %v", s.Highlight.Color, err)
+	}
+}
+
+func TestHighlightGroups(t *testing.T) {
+	css := Defaults().HighlightCSS()
+	for _, want := range []string{
+		":root .katdown-highlight-tags { --highlight: #7dcfff; }",
+		`:root[data-theme="light"] .katdown-highlight-tags { --highlight: #0277bd; }`,
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("default HighlightCSS() missing %q:\n%s", want, css)
+		}
+	}
+
+	// A color alone keeps the built-in tag pattern; a new group adds one.
+	s, err := ParseSettings("[highlight.tags]\ncolor = \"pink\"\n\n[highlight.TODO]\npatterns = ['\\bTODO\\b']\ncolor = \"orange\"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hs := s.Highlights()
+	if len(hs) != 3 || hs[1].Name != "tags" || !hs[1].Patterns[0].MatchString("@a") || hs[2].Name != "todo" {
+		t.Errorf("highlights = %+v; want main, tags, todo", hs)
+	}
+	css = s.HighlightCSS()
+	for _, want := range []string{
+		":root[data-theme] .katdown-highlight-tags { --highlight: pink; }",
+		":root[data-theme] .katdown-highlight-todo { --highlight: orange; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("HighlightCSS() missing %q:\n%s", want, css)
+		}
+	}
+
+	s, err = ParseSettings("[highlight.tags]\npatterns = []\n")
+	if hs := s.Highlights(); err != nil || len(hs) != 1 {
+		t.Errorf("tags patterns = [] gave %+v, %v; want tags off", hs, err)
+	}
+
+	// Bad entries are reported and dropped; the rest still applies.
+	s, err = ParseSettings(`[highlight]
+patterns = ['x']
+oops = 1
+
+[highlight."bad name"]
+patterns = ['y']
+
+[highlight.ok]
+patterns = ['(unclosed', 'z']
+color = "red; }"
+extra = true
+
+[highlight.list]
+patterns = 'not a list'
+`)
+	for _, want := range []string{`"highlight.oops"`, "highlight.bad name", "highlight.ok.patterns", "highlight.ok.color", `"highlight.ok.extra"`, "highlight.list.patterns"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("error %v; want it to mention %s", err, want)
+		}
+	}
+	if !reflect.DeepEqual(s.Highlight.Patterns, []string{"x"}) || s.Highlight.Groups["ok"].Color != "" ||
+		!reflect.DeepEqual(s.Highlight.Groups["ok"].Patterns, []string{"z"}) {
+		t.Errorf("highlight = %+v; want the valid parts kept", s.Highlight)
+	}
+	if _, ok := s.Highlight.Groups["bad name"]; ok {
+		t.Errorf("bad group name kept")
 	}
 }
 

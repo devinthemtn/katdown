@@ -10,7 +10,7 @@ A tour of everything katdown renders. Open it with `katdown demo.md`, press `t` 
 
 With the default settings, anything in curly braces is highlighted: Dear {customer name}, your order {order id} ships on {ship date}.
 
-So are @tags, like @alice or @needs-review, but not the @ in an email address such as someone@example.com.
+@tags, like @alice or @needs-review, are highlighted in their own color, but not the @ in an email address such as someone@example.com.
 
 It works inside other formatting too: **bold {placeholder}**, *italic {placeholder}*, ~~struck {placeholder}~~, and in a [link to {somewhere}](https://example.com).
 
@@ -22,11 +22,11 @@ Some things are never highlighted:
 - an escaped tag: \@skipped
 - a bare URL: https://example.com/{path}
 
-Add your own patterns in `config.toml`, for example to flag TODO and FIXME:
+Add your own patterns in `config.toml`, each group with its own color, for example to flag TODO and FIXME in orange:
 
 ```toml
-[highlight]
-patterns = ['\{[^{}]+\}', '\B@\w+(?:-\w+)*', '\bTODO\b', '\bFIXME\b']
+[highlight.todo]
+patterns = ['\bTODO\b', '\bFIXME\b']
 color = "#e0af68"
 ```
 

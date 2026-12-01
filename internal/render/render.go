@@ -3,7 +3,6 @@ package render
 
 import (
 	"bytes"
-	"regexp"
 
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/microcosm-cc/bluemonday"
@@ -65,8 +64,9 @@ func newPolicy() *bluemonday.Policy {
 
 // Options control one Render call.
 type Options struct {
-	// Text matching any of these is wrapped in <span class="katdown-highlight">.
-	Highlights []*regexp.Regexp
+	// Text matching any group's patterns is wrapped in a highlight span; see
+	// Highlight. Earlier groups win where matches start together.
+	Highlights []Highlight
 	// Callouts are the "> [!type]" types to draw as callouts, usually
 	// CalloutTypes(config). Nil means BuiltinCallouts.
 	Callouts map[string]Callout
@@ -75,7 +75,7 @@ type Options struct {
 }
 
 // Render returns src rendered as an HTML fragment. Text matching any of the
-// highlight patterns is wrapped in <span class="katdown-highlight">, and
+// highlight patterns is wrapped in a highlight span (see Highlight), and
 // blockquotes starting with a known [!type] become callouts. Unless RawHTML
 // is set, the output is sanitized: safe raw HTML such as <details> or <kbd>
 // is kept, while scripts, styles, event handlers and javascript: URLs are
