@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `@tags` such as `@alice` or `@needs-review` are highlighted by default, like `{placeholders}`. An `@` right after a letter or digit, as in an email address, doesn't count, and `\@x` skips one. If your `config.toml` sets `[highlight] patterns`, add `'\B@\w+(?:-\w+)*'` to it to get this.
+
 ## 2.7.0 — 2026-11-25
 
 ### Added

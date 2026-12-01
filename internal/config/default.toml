@@ -31,9 +31,10 @@ height = 900
 [highlight]
 # Text matching any of these regular expressions is highlighted. Go syntax:
 # https://github.com/google/re2/wiki/Syntax. Use '...' quotes so backslashes
-# are kept. The default marks anything in {curly braces}; [] turns it off.
-# Code, math and links' URLs are never highlighted; write \{x} to skip one.
-patterns = ['\{[^{}]+\}']
+# are kept. The defaults mark anything in {curly braces} and @tags (an @ not
+# preceded by a letter or digit, so emails don't match); [] turns it off.
+# Code, math and links' URLs are never highlighted; write \{x} or \@x to skip one.
+patterns = ['\{[^{}]+\}', '\B@\w+(?:-\w+)*']
 # CSS color for highlighted text, e.g. "#e0af68" or "orange". Empty uses the
 # theme's color.
 color = ""
