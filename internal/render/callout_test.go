@@ -62,7 +62,7 @@ func TestCalloutCustom(t *testing.T) {
 }
 
 func TestCalloutRawHTMLAndHighlight(t *testing.T) {
-	braces := []*regexp.Regexp{regexp.MustCompile(`\{[^{}]+\}`)}
+	braces := []Highlight{{Patterns: []*regexp.Regexp{regexp.MustCompile(`\{[^{}]+\}`)}}}
 	for _, raw := range []bool{false, true} {
 		out := renderWith(t, "> [!TIP]\n> {x}\n", Options{Highlights: braces, RawHTML: raw})
 		if !strings.Contains(out, `<div class="callout callout-tip">`) || !strings.Contains(out, "katdown-highlight") {

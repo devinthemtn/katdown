@@ -176,7 +176,7 @@ func TestRenderMath(t *testing.T) {
 }
 
 func TestRenderHighlight(t *testing.T) {
-	braces := []*regexp.Regexp{regexp.MustCompile(`\{[^{}]+\}`)}
+	braces := []Highlight{{Patterns: []*regexp.Regexp{regexp.MustCompile(`\{[^{}]+\}`)}}}
 	tests := []struct {
 		name, src string
 		want      []string
@@ -223,19 +223,19 @@ func TestRenderHighlight(t *testing.T) {
 }
 
 func TestRenderHighlightTags(t *testing.T) {
-	// The default @tag pattern from config.Defaults.
-	tags := []*regexp.Regexp{regexp.MustCompile(`\B@\w+(?:-\w+)*`)}
+	// The default tags group from config.Defaults.
+	tags := []Highlight{{Name: "tags", Patterns: []*regexp.Regexp{regexp.MustCompile(`\B@\w+(?:-\w+)*`)}}}
 	tests := []struct {
 		name, src string
 		want      []string
 		not       []string
 	}{
 		{"tags", "ping @alice and @needs-review.", []string{
-			`ping <span class="katdown-highlight">@alice</span> and <span class="katdown-highlight">@needs-review</span>.`,
+			`ping <span class="katdown-highlight katdown-highlight-tags">@alice</span> and <span class="katdown-highlight katdown-highlight-tags">@needs-review</span>.`,
 		}, nil},
-		{"start of line", "@bob hi", []string{`<span class="katdown-highlight">@bob</span> hi`}, nil},
-		{"in parens", "(@carol)", []string{`(<span class="katdown-highlight">@carol</span>)`}, nil},
-		{"trailing hyphen", "@dave-", []string{`<span class="katdown-highlight">@dave</span>-`}, nil},
+		{"start of line", "@bob hi", []string{`<span class="katdown-highlight katdown-highlight-tags">@bob</span> hi`}, nil},
+		{"in parens", "(@carol)", []string{`(<span class="katdown-highlight katdown-highlight-tags">@carol</span>)`}, nil},
+		{"trailing hyphen", "@dave-", []string{`<span class="katdown-highlight katdown-highlight-tags">@dave</span>-`}, nil},
 		{"email", "mail someone@example.com", nil, []string{"katdown-highlight"}},
 		{"bare at", "a @ b", nil, []string{"katdown-highlight"}},
 		{"word before", "foo@bar", nil, []string{"katdown-highlight"}},
@@ -263,12 +263,41 @@ func TestRenderHighlightTags(t *testing.T) {
 }
 
 func TestRenderHighlightOverlapping(t *testing.T) {
-	res := []*regexp.Regexp{regexp.MustCompile(`TODO`), regexp.MustCompile(`TODO:? \w+`)}
+	res := []Highlight{{Patterns: []*regexp.Regexp{regexp.MustCompile(`TODO`), regexp.MustCompile(`TODO:? \w+`)}}}
 	out, err := Render([]byte("x TODO: fix y"), Options{Highlights: res})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := `x <span class="katdown-highlight">TODO: fix</span> y`; !strings.Contains(out, want) {
 		t.Errorf("output missing %q:\n%s", want, out)
+	}
+}
+
+func TestRenderHighlightGroups(t *testing.T) {
+	groups := []Highlight{
+		{Patterns: []*regexp.Regexp{regexp.MustCompile(`\{[^{}]+\}`)}},
+		{Name: "tags", Patterns: []*regexp.Regexp{regexp.MustCompile(`\B@\w+`)}},
+		{Name: "todo", Patterns: []*regexp.Regexp{regexp.MustCompile(`TODO`), regexp.MustCompile(`\{TODO`)}},
+	}
+	tests := []struct{ name, src, want string }{
+		{"each group its class", "{a} @b TODO",
+			`<span class="katdown-highlight">{a}</span> <span class="katdown-highlight katdown-highlight-tags">@b</span> <span class="katdown-highlight katdown-highlight-todo">TODO</span>`},
+		{"overlap: first start wins", "x{@y}",
+			`x<span class="katdown-highlight">{@y}</span>`},
+		{"overlap: same start, earlier group wins", "{TODO}",
+			`<span class="katdown-highlight">{TODO}</span>`},
+		{"adjacent groups stay apart", "@a{b}",
+			`<span class="katdown-highlight katdown-highlight-tags">@a</span><span class="katdown-highlight">{b}</span>`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out, err := Render([]byte(tt.src), Options{Highlights: groups})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out, tt.want) {
+				t.Errorf("output missing %q:\n%s", tt.want, out)
+			}
+		})
 	}
 }

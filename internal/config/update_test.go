@@ -4,6 +4,7 @@ import (
 	"os"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -159,5 +160,24 @@ func TestUpdateSettingsTextNoBlankBeforeHeader(t *testing.T) {
 		if err != nil || len(again) != 0 || second != first {
 			t.Errorf("%q: second update added %v, err %v\n%s", data, again, err, second)
 		}
+	}
+}
+
+func TestUpdateSettingsTextSubTable(t *testing.T) {
+	// A file from before [highlight.tags] gets the table appended, header on.
+	out, added, err := UpdateSettingsText("[highlight]\npatterns = ['x']\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(added, "highlight.tags.patterns") || !strings.Contains(out, "\n[highlight.tags]\n") {
+		t.Errorf("added %v; want highlight.tags with its header\n%s", added, out)
+	}
+	if s, err := ParseSettings(out); err != nil || len(s.Highlights()) != 2 {
+		t.Errorf("updated file gave %+v, %v; want x and the default tags", s.Highlights(), err)
+	}
+	// A set key inside a sub-table counts as set.
+	out, added, _ = UpdateSettingsText("[highlight.tags]\npatterns = []\n")
+	if slices.Contains(added, "highlight.tags.patterns") || strings.Contains(out, "# patterns = ['\\B@") {
+		t.Errorf("added %v; highlight.tags.patterns is already set\n%s", added, out)
 	}
 }

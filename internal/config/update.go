@@ -161,7 +161,7 @@ func UpdateSettingsText(data string) (out string, added []string, err error) {
 		if e.table != "" {
 			name = e.table + "." + e.key
 		}
-		if (e.table == "" && meta.IsDefined(e.key)) || (e.table != "" && meta.IsDefined(e.table, e.key)) {
+		if (e.table == "" && meta.IsDefined(e.key)) || (e.table != "" && meta.IsDefined(append(strings.Split(e.table, "."), e.key)...)) {
 			continue
 		}
 
@@ -183,7 +183,7 @@ func UpdateSettingsText(data string) (out string, added []string, err error) {
 				block = append([]string{""}, block...)
 			}
 			inserts[end] = append(inserts[end], block...)
-		case meta.IsDefined(e.table):
+		case meta.IsDefined(strings.Split(e.table, ".")...):
 			// The table is set with dotted keys or inline, not a [table]
 			// header, so add a dotted key at the top level.
 			if hasCommentedKey(lines[:firstHeader], name) {
