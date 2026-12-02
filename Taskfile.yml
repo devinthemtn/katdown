@@ -98,7 +98,11 @@ tasks:
       WINDOWS: '{{.WINDOWS | default "auto"}}'
       IN_WSL:
         sh: '[ -n "$WSL_DISTRO_NAME" ] || grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null && echo true || echo false'
+      BELL: '{{.BELL | default "true"}}'
     cmds:
+      # Rings the terminal bell when the install ends, whether it succeeded or
+      # failed (a defer runs either way); skip it with `task install BELL=false`.
+      - defer: '{{if ne .BELL "false"}}printf "\a"{{end}}'
       - install -Dm755 {{.BIN_DIR}}/katdown "$HOME/.local/bin/katdown"
       # katDown works too: a symlink, so it always runs the installed binary.
       - ln -sfn katdown "$HOME/.local/bin/katDown"
