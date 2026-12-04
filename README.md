@@ -115,7 +115,7 @@ width = 960
 height = 900
 
 [highlight]
-patterns = ['\{\{[^{}]+\}\}']    # regular expressions (Go syntax); [] turns highlighting off
+patterns = ['\{[^{}]+\}']    # regular expressions (Go syntax); [] turns highlighting off
 color = ""                     # CSS color; empty uses the theme's --highlight
 
 [highlight.tags]               # another group, with its own color
@@ -132,7 +132,7 @@ unsafe = false                 # true always keeps raw HTML, like -html; only if
 style = "overlay"              # or "sidebar": a panel on the left that stays open while you read
 ```
 
-By default, anything in `{{double braces}}` is highlighted, which suits templates and placeholders. Add patterns to mark other words, e.g. `patterns = ['\{\{[^{}]+\}\}', '\bTODO\b']`, using single quotes so backslashes are kept. Code, math and URLs are never highlighted, and `\{{x}}` skips one occurrence. Single braces such as `{x}` are left alone.
+By default, anything in `{curly braces}` is highlighted, which suits templates and placeholders. Add patterns to mark other words, e.g. `patterns = ['\{[^{}]+\}', '\bTODO\b']`, using single quotes so backslashes are kept. Code, math and URLs are never highlighted, and `\{x}` skips one occurrence.
 
 Each `[highlight.<name>]` table is another group of patterns with its own `color`; a group without one uses the `[highlight]` color. The built-in `tags` group marks `@tags` such as `@alice` or `@needs-review` in light blue (an `@` right after a letter or digit, as in an email address, doesn't count, and `\@x` skips one). Set its `color` to recolor tags, or `patterns = []` to turn them off. Add your own groups the same way, e.g. a `[highlight.todo]` table with `patterns = ['\bTODO\b', '\bFIXME\b']` and `color = "orange"`.
 

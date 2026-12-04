@@ -22,7 +22,7 @@ type Highlight struct {
 
 // highlight wraps document text matching the configured patterns in
 // highlight spans. Code, math, autolinks, image alt text and raw HTML are
-// left alone, and a match preceded by a backslash (\{{x}}) is not highlighted.
+// left alone, and a match preceded by a backslash (\{x}) is not highlighted.
 type highlight struct{}
 
 // highlightKey holds the []Highlight for one Render call.
