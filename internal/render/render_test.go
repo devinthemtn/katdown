@@ -176,31 +176,33 @@ func TestRenderMath(t *testing.T) {
 }
 
 func TestRenderHighlight(t *testing.T) {
-	braces := []Highlight{{Patterns: []*regexp.Regexp{regexp.MustCompile(`\{[^{}]+\}`)}}}
+	braces := []Highlight{{Patterns: []*regexp.Regexp{regexp.MustCompile(`\{\{[^{}]+\}\}`)}}}
 	tests := []struct {
 		name, src string
 		want      []string
 		not       []string
 	}{
-		{"words", "Fill in {name} and {date}.", []string{
-			`Fill in <span class="katdown-highlight">{name}</span> and <span class="katdown-highlight">{date}</span>.`,
+		{"words", "Fill in {{name}} and {{date}}.", []string{
+			`Fill in <span class="katdown-highlight">{{name}}</span> and <span class="katdown-highlight">{{date}}</span>.`,
 		}, nil},
-		{"in emphasis and links", "*see {this}* and [a {link}](x.md)", []string{
-			`<em>see <span class="katdown-highlight">{this}</span></em>`,
-			`<a href="x.md">a <span class="katdown-highlight">{link}</span></a>`,
+		{"in emphasis and links", "*see {{this}}* and [a {{link}}](x.md)", []string{
+			`<em>see <span class="katdown-highlight">{{this}}</span></em>`,
+			`<a href="x.md">a <span class="katdown-highlight">{{link}}</span></a>`,
 		}, nil},
-		{"line breaks kept", "one {a}\ntwo", []string{"<span class=\"katdown-highlight\">{a}</span>\ntwo"}, nil},
-		{"split text nodes", "Hi {user_name}, {a < b}", []string{
-			`<span class="katdown-highlight">{user_name}</span>`,
-			`<span class="katdown-highlight">{a &lt; b}</span>`,
+		{"line breaks kept", "one {{a}}\ntwo", []string{"<span class=\"katdown-highlight\">{{a}}</span>\ntwo"}, nil},
+		{"split text nodes", "Hi {{user_name}}, {{a < b}}", []string{
+			`<span class="katdown-highlight">{{user_name}}</span>`,
+			`<span class="katdown-highlight">{{a &lt; b}}</span>`,
 		}, nil},
-		{"hard break", "{a}  \nb", []string{`<span class="katdown-highlight">{a}</span><br>`}, nil},
-		{"escaped", `not \{this}`, []string{"not {this}"}, []string{"katdown-highlight"}},
-		{"code span", "`{x}`", []string{"<code>{x}</code>"}, []string{"katdown-highlight"}},
-		{"code block", "```\n{x}\n```\n", nil, []string{"katdown-highlight"}},
+		{"hard break", "{{a}}  \nb", []string{`<span class="katdown-highlight">{{a}}</span><br>`}, nil},
+		{"escaped", `not \{{this}}`, []string{"not {{this}}"}, []string{"katdown-highlight"}},
+		{"code span", "`{{x}}`", []string{"<code>{{x}}</code>"}, []string{"katdown-highlight"}},
+		{"code block", "```\n{{x}}\n```\n", nil, []string{"katdown-highlight"}},
 		{"math", `$\frac{1}{2}$`, nil, []string{"katdown-highlight"}},
-		{"empty braces", "a {} b", nil, []string{"katdown-highlight"}},
-		{"escapes html", "{a < b & c}", []string{`<span class="katdown-highlight">{a &lt; b &amp; c}</span>`}, nil},
+		{"empty braces", "a {{}} b", nil, []string{"katdown-highlight"}},
+		{"single braces", "a {x} b", nil, []string{"katdown-highlight"}},
+		{"math braces", `$\{x\}$ and {{x}}`, []string{`and <span class="katdown-highlight">{{x}}</span>`}, nil},
+		{"escapes html", "{{a < b & c}}", []string{`<span class="katdown-highlight">{{a &lt; b &amp; c}}</span>`}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -275,19 +277,19 @@ func TestRenderHighlightOverlapping(t *testing.T) {
 
 func TestRenderHighlightGroups(t *testing.T) {
 	groups := []Highlight{
-		{Patterns: []*regexp.Regexp{regexp.MustCompile(`\{[^{}]+\}`)}},
+		{Patterns: []*regexp.Regexp{regexp.MustCompile(`\{\{[^{}]+\}\}`)}},
 		{Name: "tags", Patterns: []*regexp.Regexp{regexp.MustCompile(`\B@\w+`)}},
-		{Name: "todo", Patterns: []*regexp.Regexp{regexp.MustCompile(`TODO`), regexp.MustCompile(`\{TODO`)}},
+		{Name: "todo", Patterns: []*regexp.Regexp{regexp.MustCompile(`TODO`), regexp.MustCompile(`\{\{TODO`)}},
 	}
 	tests := []struct{ name, src, want string }{
-		{"each group its class", "{a} @b TODO",
-			`<span class="katdown-highlight">{a}</span> <span class="katdown-highlight katdown-highlight-tags">@b</span> <span class="katdown-highlight katdown-highlight-todo">TODO</span>`},
-		{"overlap: first start wins", "x{@y}",
-			`x<span class="katdown-highlight">{@y}</span>`},
-		{"overlap: same start, earlier group wins", "{TODO}",
-			`<span class="katdown-highlight">{TODO}</span>`},
-		{"adjacent groups stay apart", "@a{b}",
-			`<span class="katdown-highlight katdown-highlight-tags">@a</span><span class="katdown-highlight">{b}</span>`},
+		{"each group its class", "{{a}} @b TODO",
+			`<span class="katdown-highlight">{{a}}</span> <span class="katdown-highlight katdown-highlight-tags">@b</span> <span class="katdown-highlight katdown-highlight-todo">TODO</span>`},
+		{"overlap: first start wins", "x{{@y}}",
+			`x<span class="katdown-highlight">{{@y}}</span>`},
+		{"overlap: same start, earlier group wins", "{{TODO}}",
+			`<span class="katdown-highlight">{{TODO}}</span>`},
+		{"adjacent groups stay apart", "@a{{b}}",
+			`<span class="katdown-highlight katdown-highlight-tags">@a</span><span class="katdown-highlight">{{b}}</span>`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
