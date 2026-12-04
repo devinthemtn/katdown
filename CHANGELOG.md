@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.8.2 — 2026-12-04
+
+### Changed
+
+- Highlighting now marks `{{double braces}}` instead of `{single braces}`, so ordinary braces in text are left alone. `\{{x}}` skips one. If your `config.toml` sets `[highlight] patterns`, replace `'\{[^{}]+\}'` with `'\{\{[^{}]+\}\}'` to get this.
+
 ## 2.8.1 — 2026-11-30
 
 ### Added
