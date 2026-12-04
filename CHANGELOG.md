@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.8.3 — 2026-12-04
+
+### Changed
+
+- Highlighting marks `{single braces}` again, as before 2.8.2; `\{x}` skips one. If you changed `[highlight] patterns` in your `config.toml` for 2.8.2, set it back to `'\{[^{}]+\}'`.
+
 ## 2.8.2 — 2026-12-04
 
 ### Changed
