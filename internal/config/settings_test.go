@@ -148,10 +148,10 @@ func writeSettings(t *testing.T, data string) {
 
 func TestHighlightSettings(t *testing.T) {
 	hs := Defaults().Highlights()
-	if len(hs) != 2 || hs[0].Name != "" || !hs[0].Patterns[0].MatchString("say {hello}") ||
+	if len(hs) != 2 || hs[0].Name != "" || !hs[0].Patterns[0].MatchString("say {{hello}}") || hs[0].Patterns[0].MatchString("say {hello}") ||
 		hs[1].Name != "tags" || !hs[1].Patterns[0].MatchString("ping @alice") ||
 		hs[1].Patterns[0].MatchString("me@example.com") {
-		t.Errorf("default highlights = %+v; want {hello}, then tags matching @alice but not emails", hs)
+		t.Errorf("default highlights = %+v; want {{hello}} but not {hello}, then tags matching @alice but not emails", hs)
 	}
 
 	s, err := ParseSettings("[highlight]\npatterns = []\n")

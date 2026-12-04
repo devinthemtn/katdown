@@ -8,19 +8,19 @@ A tour of everything katdown renders. Open it with `katdown demo.md`, press `t` 
 
 ## Highlighting
 
-With the default settings, anything in curly braces is highlighted: Dear {customer name}, your order {order id} ships on {ship date}.
+With the default settings, anything in double braces is highlighted: Dear {{customer name}}, your order {{order id}} ships on {{ship date}}. Single braces, like {this}, are not.
 
 @tags, like @alice or @needs-review, are highlighted in their own color, but not the @ in an email address such as someone@example.com.
 
-It works inside other formatting too: **bold {placeholder}**, *italic {placeholder}*, ~~struck {placeholder}~~, and in a [link to {somewhere}](https://example.com).
+It works inside other formatting too: **bold {{placeholder}}**, *italic {{placeholder}}*, ~~struck {{placeholder}}~~, and in a [link to {{somewhere}}](https://example.com).
 
 Some things are never highlighted:
 
-- inline code: `{not highlighted}`
+- inline code: `{{not highlighted}}`
 - math: $\{x \mid x > 0\}$
-- an escaped brace: \{skipped once} but {this one} still is
+- an escaped brace: \{{skipped once}} but {{this one}} still is
 - an escaped tag: \@skipped
-- a bare URL: https://example.com/{path}
+- a bare URL: https://example.com/{{path}}
 
 Add your own patterns in `config.toml`, each group with its own color, for example to flag TODO and FIXME in orange:
 
@@ -198,7 +198,7 @@ forces a line break.
 
 > A blockquote.
 >
-> > And a nested one, with **formatting** and a {placeholder}.
+> > And a nested one, with **formatting** and a {{placeholder}}.
 
 ---
 
@@ -244,7 +244,7 @@ Add your own types with `[callouts.<type>]` in `config.toml`.
 
 | Feature     | Syntax                 | Notes                      |
 |:------------|:----------------------:|---------------------------:|
-| Highlight   | `{text}`               | configurable patterns      |
+| Highlight   | `{{text}}`             | configurable patterns      |
 | Mermaid     | ` ```mermaid `         | bundled, works offline     |
 | Math        | `$…$`, `$$…$$`         | rendered with KaTeX        |
 | Footnotes   | `[^1]`                 | collected at the end       |
@@ -261,7 +261,7 @@ Add your own types with `[callouts.<type>]` in `config.toml`.
 katdown supports footnotes[^footnotes], and they can hold formatting[^fmt].
 
 [^footnotes]: This one is collected at the bottom of the page.
-[^fmt]: Including **bold**, `code` and a {placeholder}.
+[^fmt]: Including **bold**, `code` and a {{placeholder}}.
 
 ## Raw HTML
 
