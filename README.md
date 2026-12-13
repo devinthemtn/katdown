@@ -184,7 +184,7 @@ Useful selectors: `.markdown-body` (the document), `pre.chroma` (code; token cla
 | `Esc` | clear search |
 | `e` | edit the file in your editor (the view reloads on save) |
 | `Ctrl-o` | open another file |
-| `H` / `L` | back / forward between files (followed links, `Ctrl-o`) |
+| `H` or `Backspace` / `L` | back / forward between files (followed links, `Ctrl-o`) |
 | `r` / `Ctrl-r` | reload the file and settings |
 | `t` | table of contents (`j`/`k` to move, `Enter` to jump); as a sidebar, `t` again focuses it, `t`/`Esc` hides it |
 | `]]` / `[[` | next / previous heading |
@@ -192,7 +192,7 @@ Useful selectors: `.markdown-body` (the document), `pre.chroma` (code; token cla
 | `?` | show / hide key help |
 | `q` | quit |
 
-Links: web links open in the system browser, relative `.md` links open in katdown (`other.md#heading` scrolls to the heading), and `H` goes back to where you were.
+Links: web links open in the system browser, relative `.md` links open in katdown (`other.md#heading` scrolls to the heading), and `H` (or `Backspace`) goes back to where you were. If the window itself ever ends up on a webpage (say, a link dragged onto it, or a link inside an `-html` iframe), two small buttons appear in its top-right corner: **← Back** goes back one page (`Backspace` or `H` too), and **↩ Document** returns to the document you were reading (`Esc` too), with your `H` / `L` history intact.
 
 ## Commands
 

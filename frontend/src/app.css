@@ -52,14 +52,34 @@ html, body {
     font-size: 1.15em;
     color: var(--fg-strong, #eef2f7);
 }
+:where(#katdown-help .panel) {
+    width: min(56rem, 100%);
+}
+:where(#katdown-help .header) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+}
 :where(#katdown-help .version) {
-    margin: 0.15rem 0 0;
     font-size: 0.8em;
     color: var(--muted, #7d8899);
 }
-:where(#katdown-help th) {
-    padding: 1rem 0 0.35rem;
-    text-align: left;
+:where(#katdown-help .groups) {
+    columns: 16rem;
+    column-gap: 0.75rem;
+    margin-top: 1rem;
+}
+:where(#katdown-help .group) {
+    break-inside: avoid;
+    margin-bottom: 0.75rem;
+    padding: 0.6rem 0.85rem 0.5rem;
+    border: 1px solid var(--border, #232a36);
+    border-radius: 8px;
+    background: var(--bg, #0d1017);
+}
+:where(#katdown-help h3) {
+    margin: 0 0 0.3rem;
     font-size: 0.75em;
     font-weight: 600;
     letter-spacing: 0.08em;
@@ -67,14 +87,16 @@ html, body {
     color: var(--accent, #7aa2f7);
 }
 :where(#katdown-help table) {
+    width: 100%;
     border-collapse: collapse;
 }
 :where(#katdown-help td) {
-    padding: 0.2rem 0;
-    vertical-align: middle;
+    padding: 0.15rem 0;
+    vertical-align: baseline;
 }
 :where(#katdown-help td:first-child) {
-    padding-right: 1.5rem;
+    width: 1%;
+    padding-right: 0.9rem;
     white-space: nowrap;
 }
 :where(#katdown-help kbd) {
@@ -94,6 +116,10 @@ html, body {
     margin: 1rem 0 0;
     font-size: 0.85em;
     color: var(--muted, #7d8899);
+}
+
+:where(#katdown-help .hint) {
+    margin-top: 0.25rem; /* the last card's margin already spaces it */
 }
 
 :where(#katdown-toc .panel) {

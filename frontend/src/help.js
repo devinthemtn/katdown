@@ -1,19 +1,16 @@
-// The `?` key overlay listing katdown's keys.
+// The `?` key overlay listing katdown's keys, one card per group.
 
 import {Version} from '../bindings/katdown/app';
 
 const KEYS = [
-    ['Move', [
-        [['j', 'k'], 'scroll down / up'],
+    ['Scrolling', [
+        [['j', 'k'], 'down / up'],
         [['d', 'u'], 'half page down / up'],
         [['Space', 'f'], 'page down'],
         [['b'], 'page up'],
-        [['Ctrl-d', 'Ctrl-u', 'Ctrl-f', 'Ctrl-b'], 'same as d u f b'],
         [['gg', 'G'], 'top / bottom'],
-    ]],
-    ['View', [
-        [['Ctrl-+', 'Ctrl--'], 'bigger / smaller text'],
-        [['Ctrl-0'], 'reset text size'],
+        [['Ctrl-d', 'Ctrl-u'], 'same as d / u'],
+        [['Ctrl-f', 'Ctrl-b'], 'same as f / b'],
     ]],
     ['Headings', [
         [['t'], 'table of contents'],
@@ -24,57 +21,62 @@ const KEYS = [
         [['n', 'N'], 'next / previous match'],
         [['Esc'], 'clear search'],
     ]],
-    ['File', [
-        [['e'], 'edit in your editor'],
+    ['Files', [
+        [['H', 'Backspace'], 'back to the previous file'],
+        [['L'], 'forward again'],
         [['Ctrl-o'], 'open another file'],
-        [['H', 'L'], 'back / forward between files'],
+        [['e'], 'edit in your editor'],
         [['r', 'Ctrl-r'], 'reload'],
+    ]],
+    ['View', [
+        [['Ctrl-+', 'Ctrl--'], 'bigger / smaller text'],
+        [['Ctrl-0'], 'reset text size'],
+    ]],
+    ['App', [
         [[':'], 'command window (Tab completes)'],
         [['?'], 'toggle this help'],
         [['q'], 'quit'],
     ]],
 ];
 
-const overlay = document.createElement('div');
+const el = (tag, className, text) => {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    if (text) e.textContent = text;
+    return e;
+};
+
+const overlay = el('div');
 overlay.id = 'katdown-help';
 overlay.hidden = true;
 overlay.setAttribute('role', 'dialog');
 overlay.setAttribute('aria-label', 'Keyboard shortcuts');
 
-const panel = document.createElement('div');
-panel.className = 'panel';
-const title = document.createElement('h2');
-title.textContent = 'Keys';
-const version = document.createElement('p');
-version.className = 'version';
+const panel = el('div', 'panel');
+const header = el('div', 'header');
+const version = el('span', 'version');
 Version().then((v) => { version.textContent = `katdown ${v}`; }).catch(() => {});
-panel.append(title, version);
+header.append(el('h2', '', 'Keys'), version);
+panel.append(header);
 
-// One table for all groups so the description column lines up.
-const table = document.createElement('table');
-for (const [group, rows] of KEYS) {
-    const th = document.createElement('th');
-    th.colSpan = 2;
-    th.textContent = group;
-    table.insertRow().append(th);
+const groups = el('div', 'groups');
+for (const [name, rows] of KEYS) {
+    const section = el('section', 'group');
+    section.append(el('h3', '', name));
+    const table = el('table');
     for (const [keys, desc] of rows) {
         const tr = table.insertRow();
         const k = tr.insertCell();
         keys.forEach((key, i) => {
             if (i) k.append(' ');
-            const kbd = document.createElement('kbd');
-            kbd.textContent = key;
-            k.append(kbd);
+            k.append(el('kbd', '', key));
         });
         tr.insertCell().textContent = desc;
     }
+    section.append(table);
+    groups.append(section);
 }
-panel.append(table);
-
-const hint = document.createElement('p');
-hint.className = 'hint';
-hint.textContent = 'Press ? or Esc to close';
-panel.append(hint);
+panel.append(groups, el('p', 'hint', 'Press ? or Esc to close'));
 
 overlay.append(panel);
 overlay.addEventListener('mousedown', (e) => e.target === overlay && close());

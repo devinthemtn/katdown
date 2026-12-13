@@ -51,6 +51,8 @@ type App struct {
 	mu      sync.Mutex
 	path    string
 	watcher *watch.Watcher
+	// home is the page's own address, for webnav.go.
+	home string
 }
 
 // Document is everything the frontend needs to display the current file.

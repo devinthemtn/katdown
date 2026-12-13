@@ -115,6 +115,17 @@ export function ResolveRelative(href) {
 }
 
 /**
+ * SetHome records the page's own address (its origin plus "/"), so the buttons
+ * know where katdown is and stay off its own page. The frontend calls it on
+ * startup.
+ * @param {string} u
+ * @returns {$CancellablePromise<void>}
+ */
+export function SetHome(u) {
+    return $Call.ByID(3609716568, u);
+}
+
+/**
  * Version returns katdown's version, for the help overlay.
  * @returns {$CancellablePromise<string>}
  */
