@@ -2,7 +2,7 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import './app.css';
 
-import {EditConfig, EditFile, GetDocument, OpenExternal, OpenFile, OpenPath, ResolveRelative} from '../bindings/katdown/app';
+import {EditConfig, EditFile, GetDocument, OpenExternal, OpenFile, OpenPath, ResolveRelative, SetHome} from '../bindings/katdown/app';
 import {Events} from '@wailsio/runtime';
 import {redrawDiagrams, renderDiagrams} from './diagrams';
 import * as command from './command';
@@ -25,6 +25,27 @@ const forward = [];
 // Where to put the view once pending.path loads: at pending.anchor, or at
 // pending.scroll for a history move (which mustn't record itself again).
 let pending = null;
+
+// H / L history and the reading position are kept in sessionStorage, so they
+// survive the page reloading, as it does when coming back from a webpage the
+// window navigated to (see webnav.go).
+const HISTORY_KEY = 'katdown-history';
+function saveHistory() {
+    try {
+        sessionStorage.setItem(HISTORY_KEY, JSON.stringify({
+            back, forward, current: {path: currentPath, scroll: window.scrollY},
+        }));
+    } catch { /* storage unavailable */ }
+}
+try {
+    const saved = JSON.parse(sessionStorage.getItem(HISTORY_KEY));
+    if (saved) {
+        back.push(...(saved.back ?? []));
+        forward.push(...(saved.forward ?? []));
+        if (saved.current?.path) pending = {...saved.current, history: true};
+    }
+} catch { /* nothing saved */ }
+window.addEventListener('pagehide', saveHistory);
 
 // Settings changed with :set for this session only; they win over config.toml
 // and survive reloads.
@@ -78,6 +99,7 @@ async function load() {
         back.push({path: currentPath, scroll: window.scrollY});
         forward.length = 0;
     }
+    if (!sameFile) queueMicrotask(saveHistory);
     const scroll = sameFile ? window.scrollY : target?.scroll ?? 0;
     currentPath = doc.path;
 
@@ -241,4 +263,5 @@ scheme.addEventListener('change', () => {
 });
 
 Events.On('doc:changed', () => load());
+SetHome(location.origin + '/').catch(() => {});
 load();

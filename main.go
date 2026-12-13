@@ -112,6 +112,7 @@ func main() {
 	app.window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
 		app.domReady()
 	})
+	app.watchNavigation()
 	if err := app.wails.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)

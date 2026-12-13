@@ -172,6 +172,16 @@ describe('H / L history', () => {
         expect(current).toBe('/d/b.md');
     });
 
+    it('keeps the history in sessionStorage so it survives a page reload', async () => {
+        click('a[href="b.md#sec"]');
+        await settle();
+        window.dispatchEvent(new Event('pagehide'));
+        const saved = JSON.parse(sessionStorage.getItem('katdown-history'));
+        expect(saved.current.path).toBe('/d/b.md');
+        expect(saved.back.at(-1).path).toBe('/d/a.md');
+        expect(saved.forward).toEqual([]);
+    });
+
     it(':e records the file it leaves, so H returns', async () => {
         await runCommand('e c.md');
         expect(current).toBe('/d/c.md');

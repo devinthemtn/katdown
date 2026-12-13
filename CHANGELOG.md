@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Backspace` goes back to the previous file, like `H`.
+- If the window ends up on a webpage, for example after a link is dragged onto it or followed inside an `-html` iframe, two small buttons appear in its top-right corner: **← Back** (one page back, or `Backspace` / `H`) and **↩ Document** (back to the document, or `Esc`). `H` / `L` history survives the trip.
+
+### Changed
+
+- The `?` help is split into sections (Scrolling, Headings, Search, Files, View, App), shown as cards side by side.
+
 ## 2.8.3 — 2026-12-04
 
 ### Changed

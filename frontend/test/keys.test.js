@@ -71,6 +71,7 @@ describe('actions', () => {
     it.each([
         ['e', {}, 'edit'],
         ['H', {}, 'back'],
+        ['Backspace', {}, 'back'],
         ['L', {}, 'forward'],
         ['o', {ctrlKey: true}, 'openFile'],
         ['r', {ctrlKey: true}, 'reload'],
