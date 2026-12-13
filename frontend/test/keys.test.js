@@ -154,3 +154,25 @@ describe('help overlay', () => {
         }
     });
 });
+
+describe('form fields in the document', () => {
+    const content = document.getElementById('content');
+    afterEach(() => content.replaceChildren());
+
+    it.each(['input', 'textarea'])('typing in a %s is left to it', (tag) => {
+        const field = document.createElement(tag);
+        content.append(field);
+        for (const k of ['j', 'q', 'Backspace']) expect(key(k, {}, field).defaultPrevented).toBe(false);
+        expect(scrollBy).not.toHaveBeenCalled();
+        expect(Quit).not.toHaveBeenCalled();
+        expect(A.back).not.toHaveBeenCalled();
+    });
+
+    it('a focused checkbox keeps the vim keys', () => {
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        content.append(box);
+        key('j', {}, box);
+        expect(scrollBy).toHaveBeenCalled();
+    });
+});

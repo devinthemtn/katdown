@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- With `-html`, a document's JavaScript can no longer read hidden files (`.env`, `.ssh/…`) next to it, or files outside its folder through a symlink. Images in hidden folders such as `.github/` still show.
+- Opening a link in the browser only accepts `http`, `https` and `mailto` links, even when a document's JavaScript asks for something else. Before, under WSL, a local path would have been handed to `explorer.exe`, which runs programs.
+- Updated DOMPurify (used by Mermaid) for GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j.
+
+### Fixed
+
+- Saving quickly several times in a row could leave an older version of the file on screen.
+- A document that fails to load shows the error instead of staying blank.
+- With `-html`, typing in a form field in the document no longer scrolls, quits (`q`) or goes back a file (`Backspace`).
+- A link to an anchor with a stray `%` (`#100%`) no longer throws.
+- A long paragraph with many unmatched `$` signs rendered in quadratic time (seconds on large files, on every save); it's now linear.
+- Two katdown windows saving the recent files list at the same moment could clash over the same temporary file.
+
 ## 2.9.0 — 2026-12-12
 
 ### Added

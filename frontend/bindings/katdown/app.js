@@ -60,6 +60,10 @@ export function ListFiles(prefix) {
 /**
  * OpenExternal opens a URL in the system browser. Under WSL there is usually
  * no xdg-open, so the URL is handed to Windows to open in its default browser.
+ * 
+ * Only http, https and mailto URLs are opened. The frontend sends no others,
+ * but with -html a document's own JavaScript can call this, and explorer.exe
+ * or xdg-open given a local path would run or open whatever it names.
  * @param {string} u
  * @returns {$CancellablePromise<void>}
  */

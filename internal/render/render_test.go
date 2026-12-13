@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 func render(t *testing.T, src string) string {
@@ -157,6 +158,10 @@ func TestRenderMath(t *testing.T) {
 		{"escaped dollar", `\$x$ y`, []string{"$x$ y"}, []string{"math"}},
 		{"escaped dollar in math", `$\$5$`, []string{`<span class="math inline">\$5</span>`}, nil},
 		{"code fence", "```\n$$\nx\n$$\n```\n", []string{"$$\nx\n$$"}, []string{"math"}},
+		// An unclosed $ in one paragraph, or of the other kind, doesn't stop math elsewhere.
+		{"unclosed then next paragraph", "$5 here\n\n$x$", []string{"$5 here", `<span class="math inline">x</span>`}, nil},
+		{"unclosed display then inline", "a $$ b $c$ d $5 e", []string{"a $$ b ", `<span class="math inline">c</span>`, " d $5 e"}, nil},
+		{"unclosed in a table cell", "| a | b |\n|---|---|\n| $5 | $x$ |\n", []string{"<td>$5</td>", `<span class="math inline">x</span>`}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -299,5 +304,19 @@ func TestRenderHighlightGroups(t *testing.T) {
 				t.Errorf("output missing %q:\n%s", tt.want, out)
 			}
 		})
+	}
+}
+
+// A long paragraph of unmatched dollar signs used to take quadratic time:
+// about 2.5s for this many before, a few milliseconds now.
+func TestRenderMathManyDollarsIsFast(t *testing.T) {
+	src := strings.Repeat("$a ", 32000)
+	start := time.Now()
+	out := render(t, src)
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("took %v", d)
+	}
+	if strings.Contains(out, "math") {
+		t.Error("unmatched dollars rendered as math")
 	}
 }

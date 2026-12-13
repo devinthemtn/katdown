@@ -80,11 +80,27 @@ function showError(text) {
 }
 
 function scrollToAnchor(id) {
-    document.getElementById(decodeURIComponent(id))?.scrollIntoView();
+    let decoded = id;
+    try {
+        decoded = decodeURIComponent(id);
+    } catch { /* a stray % (#100%): use it as written */ }
+    document.getElementById(decoded)?.scrollIntoView();
+}
+
+// Each load gets a number; one overtaken by a newer load (saves in quick
+// succession, or switching files mid-render) stops, so it can't put back an
+// older document or scroll position.
+let loadSeq = 0;
+
+// load, reporting a failure on the page instead of as an unhandled rejection.
+function reload() {
+    return load().catch((err) => showError(`Could not load the document: ${err?.message ?? err}`));
 }
 
 async function load() {
+    const seq = ++loadSeq;
     const doc = await GetDocument();
+    if (seq !== loadSeq) return;
     lastDoc = doc;
     applyTheme(doc);
     toc.setMode(overrides.toc ?? doc.toc);
@@ -114,6 +130,7 @@ async function load() {
 
     await renderDiagrams(content);
     await renderMath(content);
+    if (seq !== loadSeq) return; // the newer load finishes the job
     if (doc.scripts && !doc.error) runScripts(content);
     window.scrollTo(0, scroll);
     if (target?.anchor) scrollToAnchor(target.anchor);
@@ -217,7 +234,7 @@ content.addEventListener('click', (e) => {
     if (href.startsWith('#')) {
         scrollToAnchor(href.slice(1));
     } else if (/^(https?|mailto):/i.test(href)) {
-        OpenExternal(href);
+        OpenExternal(href).catch((err) => showError(`Could not open ${href}: ${err?.message ?? err}`));
     } else if (!/^[a-z][a-z0-9+.-]*:/i.test(href) && /\.(md|markdown|mdown|mkd|svx)(#.*)?$/i.test(href)) {
         const anchor = href.includes('#') ? href.slice(href.indexOf('#') + 1) : '';
         ResolveRelative(href).then((path) => {
@@ -230,7 +247,7 @@ content.addEventListener('click', (e) => {
 
 initKeys({
     openFile: () => OpenFile(),
-    reload: load,
+    reload,
     edit: () => EditFile().catch((err) => showError(`Could not start editor: ${err}`)),
     back: () => move(back, forward),
     forward: () => move(forward, back),
@@ -239,7 +256,7 @@ initKeys({
 command.initCommands({
     openFile: () => OpenFile(),
     openPath,
-    reload: load,
+    reload,
     edit: () => EditFile(),
     editConfig: (which) => EditConfig(which),
     back: () => move(back, forward),
@@ -262,6 +279,6 @@ scheme.addEventListener('change', () => {
     redrawDiagrams();
 });
 
-Events.On('doc:changed', () => load());
+Events.On('doc:changed', () => reload());
 SetHome(location.origin + '/').catch(() => {});
-load();
+reload();
