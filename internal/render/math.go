@@ -64,6 +64,23 @@ type mathInlineParser struct{}
 
 func (mathInlineParser) Trigger() []byte { return []byte{'$'} }
 
+// unclosedKey holds, per Render, the blocks in which a $ (index 1) or $$
+// (index 2) opener already found no closer before the end of the block. A
+// later opener of the same kind in that block can't find one either: it
+// checks a subset of the same candidates, by rules that don't depend on where
+// the search started. Remembering this keeps a long paragraph full of
+// unmatched dollar signs ("$5 and $10 ...") linear instead of quadratic.
+var unclosedKey = parser.NewContextKey()
+
+func unclosed(pc parser.Context) map[ast.Node]*[3]bool {
+	m, _ := pc.Get(unclosedKey).(map[ast.Node]*[3]bool)
+	if m == nil {
+		m = map[ast.Node]*[3]bool{}
+		pc.Set(unclosedKey, m)
+	}
+	return m
+}
+
 func (mathInlineParser) Parse(parent ast.Node, block text.Reader, pc parser.Context) ast.Node {
 	line, _ := block.PeekLine()
 	opener := 0
@@ -77,6 +94,10 @@ func (mathInlineParser) Parse(parent ast.Node, block text.Reader, pc parser.Cont
 	if !display && (len(line) < 2 || util.IsSpace(line[1])) {
 		return nil
 	}
+	misses := unclosed(pc)
+	if m := misses[parent]; m != nil && m[opener] {
+		return nil
+	}
 
 	l, pos := block.Position()
 	block.Advance(opener)
@@ -85,6 +106,10 @@ func (mathInlineParser) Parse(parent ast.Node, block text.Reader, pc parser.Cont
 		line, _ := block.PeekLine()
 		if line == nil {
 			block.SetPosition(l, pos)
+			if misses[parent] == nil {
+				misses[parent] = &[3]bool{}
+			}
+			misses[parent][opener] = true
 			return nil
 		}
 		for i := 0; i < len(line); i++ {

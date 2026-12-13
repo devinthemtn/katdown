@@ -218,8 +218,14 @@ func TestLocalFiles(t *testing.T) {
 		"docs/img.png":       "png",
 		"docs/sub/pic.png":   "sub",
 		"docs/two words.txt": "spaced",
+		"docs/.env":          "secret",
+		"docs/.ssh/id_rsa":   "secret",
+		"docs/.github/a.png": "dotimg",
 		"secret.txt":         "secret",
 	})
+	if err := os.Symlink(root, filepath.Join(root, "docs", "up")); err != nil {
+		t.Fatal(err)
+	}
 	a := NewApp(filepath.Join(root, "docs", "doc.md"), false, false)
 
 	tests := []struct {
@@ -231,9 +237,14 @@ func TestLocalFiles(t *testing.T) {
 		{"GET", "/sub/pic.png", 200, "sub"},
 		{"GET", "/two%20words.txt", 200, "spaced"},
 		{"GET", "/missing.png", 404, ""},
-		{"GET", "/../secret.txt", 400, ""}, // http.ServeFile refuses ".." itself
-		{"GET", "/%2e%2e/secret.txt", 400, ""},
-		{"GET", "/sub/../../secret.txt", 400, ""},
+		// Cleaned to docs/secret.txt, which doesn't exist.
+		{"GET", "/../secret.txt", 404, ""},
+		{"GET", "/%2e%2e/secret.txt", 404, ""},
+		{"GET", "/sub/../../secret.txt", 404, ""},
+		{"GET", "/.env", 404, ""},
+		{"GET", "/.ssh/id_rsa", 404, ""},
+		{"GET", "/.github/a.png", 200, "dotimg"}, // hidden, but an image
+		{"GET", "/up/secret.txt", 404, ""},       // symlink out of the folder
 		{"POST", "/img.png", 404, ""},
 	}
 	for _, tt := range tests {
@@ -257,6 +268,25 @@ func TestLocalFiles(t *testing.T) {
 	NewApp("", false, false).localFiles(w, httptest.NewRequest("GET", "/img.png", nil))
 	if w.Code != 404 {
 		t.Errorf("with no file open: status %d, want 404", w.Code)
+	}
+}
+
+func TestIsWebURL(t *testing.T) {
+	for u, want := range map[string]bool{
+		"https://example.com/x?y#z":   true,
+		"HTTP://example.com":          true,
+		"mailto:someone@example.com":  true,
+		"https:///no-host":            false,
+		"file:///C:/Windows/calc.exe": false,
+		"C:\\Windows\\calc.exe":       false,
+		"/usr/bin/xterm":              false,
+		"javascript:alert(1)":         false,
+		"-help":                       false,
+		"":                            false,
+	} {
+		if got := isWebURL(u); got != want {
+			t.Errorf("isWebURL(%q) = %v, want %v", u, got, want)
+		}
 	}
 }
 

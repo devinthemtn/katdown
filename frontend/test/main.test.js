@@ -128,6 +128,31 @@ describe('loading', () => {
     });
 });
 
+describe('loading in quick succession', () => {
+    it('drops a load overtaken by a newer one', async () => {
+        let release;
+        const slow = new Promise((r) => { release = r; });
+        app.GetDocument.mockImplementationOnce(async () => {
+            await slow;
+            return {path: '/d/a.md', name: 'a.md', html: '<p>stale</p>', css: '', theme: 'dark', toc: 'overlay',
+                codeCss: {dark: '', light: ''}, error: '', configError: ''};
+        });
+        changed(); // slow, older
+        changed(); // newer, answers first
+        await settle();
+        release();
+        await settle();
+        expect(html()).toBe(files['/d/a.md']);
+    });
+
+    it('shows a failed load on the page', async () => {
+        app.GetDocument.mockImplementationOnce(async () => { throw new Error('boom'); });
+        changed();
+        await settle();
+        expect(content.querySelector('.katdown-error').textContent).toContain('boom');
+    });
+});
+
 describe('links', () => {
     it('opens web links in the browser', () => {
         click('a[href^="https"]');
@@ -147,6 +172,18 @@ describe('links', () => {
         await settle();
         expect(app.OpenPath).toHaveBeenCalledWith('/d/b.md');
         expect(html()).toBe(files['/d/b.md']);
+    });
+
+    it('copes with a stray % in an #anchor', () => {
+        const errors = [];
+        const onError = (e) => errors.push(e.error ?? e.message);
+        window.addEventListener('error', onError);
+        const a = document.createElement('a');
+        a.href = '#100%';
+        content.append(a);
+        expect(() => a.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}))).not.toThrow();
+        window.removeEventListener('error', onError);
+        expect(errors).toEqual([]);
     });
 
     it('ignores links to other files', async () => {

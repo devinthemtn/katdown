@@ -8,6 +8,8 @@ import * as toc from './toc';
 const LINE = 60;
 const GG_TIMEOUT = 500;
 const SEQUENCE_KEYS = ['g', '[', ']'];
+// Fields that take typing; a focused checkbox or button keeps the vim keys.
+const TEXT_FIELDS = 'textarea, select, input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset])';
 
 const scrollBy = (dy) => window.scrollBy({top: dy, behavior: 'instant'});
 const page = () => window.innerHeight - 2 * LINE;
@@ -40,6 +42,10 @@ export function initKeys({openFile, reload, edit, back, forward}) {
         // The search and command inputs handle their own keys.
         if (search.isOpen() || command.isOpen()) return;
         if (e.isComposing) return;
+        // Nor do form fields in a document shown with -html: typing there
+        // mustn't scroll, quit, or go back a file on Backspace.
+        const t = e.target;
+        if (t instanceof Element && (t.isContentEditable || t.closest(TEXT_FIELDS))) return;
 
         // While help is up, only the keys that close it do anything.
         if (help.isOpen()) {

@@ -284,17 +284,41 @@ func (a *App) OpenPath(p string) error {
 
 // OpenExternal opens a URL in the system browser. Under WSL there is usually
 // no xdg-open, so the URL is handed to Windows to open in its default browser.
-func (a *App) OpenExternal(u string) {
+//
+// Only http, https and mailto URLs are opened. The frontend sends no others,
+// but with -html a document's own JavaScript can call this, and explorer.exe
+// or xdg-open given a local path would run or open whatever it names.
+func (a *App) OpenExternal(u string) error {
+	if !isWebURL(u) {
+		return fmt.Errorf("not a web or mailto link: %q", u)
+	}
 	if isWSL() {
 		err := openWindows(u)
 		if err == nil {
-			return
+			return nil
 		}
 		log.Printf("katdown: opening %s via Windows: %v", u, err)
 	}
 	if err := a.wails.Browser.OpenURL(u); err != nil {
 		log.Printf("katdown: opening %s: %v", u, err)
+		return err
 	}
+	return nil
+}
+
+// isWebURL reports whether u is an http(s) URL with a host, or a mailto: URL.
+func isWebURL(u string) bool {
+	p, err := url.Parse(u)
+	if err != nil {
+		return false
+	}
+	switch strings.ToLower(p.Scheme) {
+	case "http", "https":
+		return p.Host != ""
+	case "mailto":
+		return true
+	}
+	return false
 }
 
 func isWSL() bool {
@@ -478,14 +502,50 @@ func (a *App) localFiles(w http.ResponseWriter, r *http.Request) {
 		serveMedia(w, r, filepath.Dir(cur), home)
 		return
 	}
-	root := filepath.Dir(cur)
-	rel := filepath.FromSlash(strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/"))
-	full := filepath.Join(root, rel)
-	if back, err := filepath.Rel(root, full); err != nil || back == ".." || strings.HasPrefix(back, ".."+string(filepath.Separator)) {
+	full, ok := localFile(filepath.Dir(cur), r.URL.Path)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
 	http.ServeFile(w, r, full)
+}
+
+// localFile returns the file under root that the URL path urlPath names, and
+// false if it would be outside root once symlinks are followed, or if any
+// part of it is hidden (.env, .ssh/id_rsa...) and it isn't one of mediaExts
+// (READMEs often keep images in .github/). With -html a document's JavaScript
+// can fetch from this route, and a document is often kept in a folder, such
+// as the home folder, that holds files it has no business reading.
+func localFile(root, urlPath string) (string, bool) {
+	clean := strings.TrimPrefix(path.Clean("/"+urlPath), "/")
+	if clean == "" {
+		return "", false
+	}
+	if !isMedia(clean) {
+		for _, part := range strings.Split(clean, "/") {
+			if strings.HasPrefix(part, ".") {
+				return "", false
+			}
+		}
+	}
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", false
+	}
+	full, err := filepath.EvalSymlinks(filepath.Join(realRoot, filepath.FromSlash(clean)))
+	if err != nil {
+		return "", false
+	}
+	if !within(realRoot, full) {
+		return "", false
+	}
+	return full, true
+}
+
+// within reports whether p is root or inside it; both must be clean.
+func within(root, p string) bool {
+	back, err := filepath.Rel(root, p)
+	return err == nil && back != ".." && !strings.HasPrefix(back, ".."+string(filepath.Separator))
 }
 
 // mediaRoute serves the images, video and audio a document refers to. The
@@ -500,6 +560,11 @@ const mediaRoute = "/_katdown/media"
 var mediaExts = []string{
 	".apng", ".avif", ".bmp", ".gif", ".ico", ".jpeg", ".jpg", ".png", ".svg", ".webp",
 	".m4a", ".mov", ".mp3", ".mp4", ".oga", ".ogg", ".ogv", ".wav", ".webm",
+}
+
+// isMedia reports whether name has one of mediaExts.
+func isMedia(name string) bool {
+	return slices.Contains(mediaExts, strings.ToLower(filepath.Ext(name)))
 }
 
 // serveMedia serves the media file that the src query parameter names: a
@@ -543,7 +608,7 @@ func mediaPath(src, dir, home string) (string, bool) {
 			return "", false
 		}
 	}
-	if target == "" || !slices.Contains(mediaExts, strings.ToLower(filepath.Ext(target))) {
+	if target == "" || !isMedia(target) {
 		return "", false
 	}
 	return resolveLocal(dir, target, home), true
