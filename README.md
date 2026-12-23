@@ -168,7 +168,7 @@ The default look uses the bundled Inter and JetBrains Mono fonts, with a dark an
 
 If `style.css` exists in the config folder, it **replaces** the built-in style. Run `-makestyle` to get a full copy of the default to edit; delete the file to go back to the default. The palette is a set of CSS variables at the top of the file (Mermaid diagrams use them too), with the light palette under `:root[data-theme="light"]`. The settings still apply on top of a custom `style.css`: they set `data-theme` on `<html>`, the `--font-body`, `--font-mono`, `--font-size` and `--content-width` variables, and the code colors (which a `style.css` can override).
 
-Useful selectors: `.markdown-body` (the document), `pre.chroma` (code; token classes come from [chroma](https://github.com/alecthomas/chroma)), `pre.mermaid`, `mark.katdown-match` / `mark.katdown-match.current` (search hits), `#katdown-cmdline` (the search bar), `#katdown-command` (the `:` window; `li.selected`, `.msg.error`), `#katdown-help` (the `?` overlay), `#katdown-toc` (the `t` contents; `#katdown-toc.sidebar` with `style = "sidebar"`, which pads `body.katdown-toc-sidebar` by `--toc-width`, default `18rem`), `.math` / `.katex` (formulas), `.katdown-highlight` (highlighted words; `.katdown-highlight-<name>` for a `[highlight.<name>]` group, which sets `--highlight` to recolour it), `.callout` / `.callout-<type>` / `.callout-title` / `.callout-icon` (callouts; set `--callout-color` to recolour one), `.katdown-frontmatter` (the front matter; `display: none` hides it).
+Useful selectors: `.markdown-body` (the document), `pre.chroma` (code; token classes come from [chroma](https://github.com/alecthomas/chroma)), `pre.mermaid`, `mark.katdown-match` / `mark.katdown-match.current` (search hits), `#katdown-cmdline` (the search bar), `#katdown-command` (the `:` window; `li.selected`, `.msg.error`), `#katdown-help` (the `?` overlay), `#katdown-toc` (the `t` contents; `#katdown-toc.sidebar` with `style = "sidebar"`, which pads `body.katdown-toc-sidebar` by `--toc-width`, default `18rem`), `#katdown-viewer` (the enlarged diagram; `.katdown-expand` is the button that opens it), `.math` / `.katex` (formulas), `.katdown-highlight` (highlighted words; `.katdown-highlight-<name>` for a `[highlight.<name>]` group, which sets `--highlight` to recolour it), `.callout` / `.callout-<type>` / `.callout-title` / `.callout-icon` (callouts; set `--callout-color` to recolour one), `.katdown-frontmatter` (the front matter; `display: none` hides it).
 
 ## Keys
 
@@ -191,6 +191,8 @@ Useful selectors: `.markdown-body` (the document), `pre.chroma` (code; token cla
 | `:` | command window (see [Commands](#commands)) |
 | `?` | show / hide key help |
 | `q` | quit |
+
+Diagrams: double-click a Mermaid diagram, or click the button in its top-right corner, to open it full-window. There, the wheel or `+` / `-` zooms, `0` fits it to the window, dragging or `h` `j` `k` `l` (or the arrows) moves it, and **← Back** in the top-right corner, `Esc` or `q` returns to the document.
 
 Links: web links open in the system browser, relative `.md` links open in katdown (`other.md#heading` scrolls to the heading), and `H` (or `Backspace`) goes back to where you were. If the window itself ever ends up on a webpage (say, a link dragged onto it, or a link inside an `-html` iframe), two small buttons appear in its top-right corner: **← Back** goes back one page (`Backspace` or `H` too), and **↩ Document** returns to the document you were reading (`Esc` too), with your `H` / `L` history intact.
 

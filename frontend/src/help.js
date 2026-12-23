@@ -32,6 +32,12 @@ const KEYS = [
         [['Ctrl-+', 'Ctrl--'], 'bigger / smaller text'],
         [['Ctrl-0'], 'reset text size'],
     ]],
+    ['Diagrams', [
+        [['Double-click'], 'enlarge a diagram'],
+        [['+', '-', '0'], 'zoom in / out / fit'],
+        [['h', 'j', 'k', 'l'], 'move around'],
+        [['Esc'], 'back to the document'],
+    ]],
     ['App', [
         [[':'], 'command window (Tab completes)'],
         [['?'], 'toggle this help'],

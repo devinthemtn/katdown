@@ -2,6 +2,7 @@ import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import * as app from '../bindings/katdown/app';
 import {Events} from '@wailsio/runtime';
 import * as command from '../src/command';
+import * as viewer from '../src/viewer';
 import {flush, key} from './helpers';
 
 vi.mock('../src/diagrams', () => ({renderDiagrams: vi.fn(), redrawDiagrams: vi.fn()}));
@@ -102,6 +103,21 @@ describe('loading', () => {
         changed();
         await settle();
         expect(html()).toContain('<p>new</p>');
+    });
+
+    it('keeps the diagram viewer open on reload but closes it for another file', async () => {
+        const pre = document.createElement('pre');
+        pre.className = 'mermaid';
+        pre.innerHTML = '<svg viewBox="0 0 10 10"></svg>';
+        content.append(pre);
+        viewer.open(pre);
+        changed();
+        await settle();
+        expect(viewer.isOpen()).toBe(true);
+        current = '/d/b.md';
+        changed();
+        await settle();
+        expect(viewer.isOpen()).toBe(false);
     });
 
     it('shows file and config errors as banners', async () => {

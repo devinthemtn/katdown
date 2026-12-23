@@ -34,7 +34,7 @@ With that config, this line lights up: TODO write the release notes, FIXME the f
 
 ## Mermaid diagrams
 
-Diagrams are drawn offline and take their colors from the stylesheet, so they follow the dark and light themes.
+Diagrams are drawn offline and take their colors from the stylesheet, so they follow the dark and light themes. Double-click one, or use the button in its corner, to enlarge it.
 
 ### Flowchart
 

@@ -4,6 +4,7 @@ import * as command from './command';
 import * as help from './help';
 import * as search from './search';
 import * as toc from './toc';
+import * as viewer from './viewer';
 
 const LINE = 60;
 const GG_TIMEOUT = 500;
@@ -47,6 +48,10 @@ export function initKeys({openFile, reload, edit, back, forward}) {
         const t = e.target;
         if (t instanceof Element && (t.isContentEditable || t.closest(TEXT_FIELDS))) return;
 
+        if (viewer.isOpen()) {
+            viewer.onKey(e);
+            return;
+        }
         // While help is up, only the keys that close it do anything.
         if (help.isOpen()) {
             if (e.key === '?' || e.key === 'Escape' || e.key === 'q') help.close();

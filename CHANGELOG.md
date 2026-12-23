@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Mermaid diagrams can be enlarged: double-click one, or click the button in its top-right corner, to open it full-window. Zoom with the wheel or `+` / `-`, move by dragging or with `h` `j` `k` `l`, and press `Esc` or **← Back** to return.
+
 ## 2.9.1 — 2026-12-13
 
 ### Security

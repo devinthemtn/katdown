@@ -2,6 +2,10 @@
 // when a document actually contains a diagram. Its colors come from the
 // stylesheet's CSS variables so diagrams match the page (and user CSS).
 
+import * as viewer from './viewer';
+
+const content = document.getElementById('content');
+
 let mermaidPromise;
 let lastRoot;
 let idCounter = 0;
@@ -64,10 +68,36 @@ function themeFromCSS() {
     };
 }
 
+// Icon only: text would turn up in / searches.
+function expandButton() {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'katdown-expand';
+    b.title = 'Enlarge (or double-click the diagram)';
+    b.setAttribute('aria-label', 'Enlarge diagram');
+    b.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"'
+        + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4v4M14 2 9 7M6 14H2v-4M2 14l5-5"/></svg>';
+    return b;
+}
+
+content.addEventListener('click', (e) => {
+    const b = e.target.closest('.katdown-expand');
+    if (b) viewer.open(b.closest('pre.mermaid'));
+});
+content.addEventListener('dblclick', (e) => {
+    const pre = e.target.closest('pre.mermaid');
+    if (!pre) return;
+    viewer.open(pre);
+    if (viewer.isOpen()) window.getSelection()?.removeAllRanges(); // the word it selected
+});
+
 export async function renderDiagrams(root) {
     lastRoot = root;
     const blocks = [...root.querySelectorAll('pre.mermaid')];
-    if (blocks.length === 0) return;
+    if (blocks.length === 0) {
+        viewer.refresh(blocks);
+        return;
+    }
 
     const mermaid = await getMermaid();
     // Re-read the palette every time: the stylesheet is reloaded with the document.
@@ -81,6 +111,7 @@ export async function renderDiagrams(root) {
         try {
             const {svg} = await mermaid.render(`katdown-mermaid-${idCounter++}`, pre.dataset.src);
             pre.innerHTML = svg;
+            pre.append(expandButton());
         } catch (err) {
             pre.textContent = pre.dataset.src;
             pre.dataset.error = '';
@@ -90,6 +121,8 @@ export async function renderDiagrams(root) {
             pre.after(note);
         }
     }
+    // Not if a newer load has replaced these blocks meanwhile.
+    if (blocks[0].isConnected) viewer.refresh(blocks);
 }
 
 /** Redraws the last diagrams, e.g. after the theme's colors changed. */

@@ -10,6 +10,7 @@ import {getZoom, initKeys, setZoom} from './keys';
 import {renderMath} from './math';
 import * as search from './search';
 import * as toc from './toc';
+import * as viewer from './viewer';
 
 const style = document.getElementById('doc-style');
 const codeStyle = document.getElementById('code-style');
@@ -115,6 +116,7 @@ async function load() {
         back.push({path: currentPath, scroll: window.scrollY});
         forward.length = 0;
     }
+    if (!sameFile) viewer.close();
     if (!sameFile) queueMicrotask(saveHistory);
     const scroll = sameFile ? window.scrollY : target?.scroll ?? 0;
     currentPath = doc.path;
