@@ -18,3 +18,8 @@ import * as $models from "./models.js";
  * Document is everything the frontend needs to display the current file.
  * @typedef {$models.Document} Document
  */
+
+/**
+ * UpdateInfo is the result of CheckUpdate.
+ * @typedef {$models.UpdateInfo} UpdateInfo
+ */

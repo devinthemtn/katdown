@@ -25,6 +25,16 @@
  * @property {string} configError - ConfigError describes a problem with config.toml; defaults were used for the affected settings.
  */
 
+/**
+ * UpdateInfo is the result of CheckUpdate.
+ * @typedef {Object} UpdateInfo
+ * @property {string} current
+ * @property {string} latest - empty if Current is up to date
+ * @property {string} notes - the release notes as HTML
+ * @property {string} url - the release's webpage
+ * @property {string} blocked - Blocked says why katdown can't install the update itself; empty if it can.
+ */
+
 // In interface mode, this file is likely to contain just comments.
 // We add a dummy export statement to ensure it is recognised as an ES module.
 export {};

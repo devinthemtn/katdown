@@ -168,6 +168,9 @@ Section "uninstall"
 
     # Only what was installed: $INSTDIR can be a folder that holds other files.
     Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    # Old copies left by a self-update.
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}.old.*"
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}.bak"
 
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"

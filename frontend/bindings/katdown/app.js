@@ -16,6 +16,22 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * CancelUpdate stops a download started by InstallUpdate.
+ * @returns {$CancellablePromise<void>}
+ */
+export function CancelUpdate() {
+    return $Call.ByID(1981887714);
+}
+
+/**
+ * CheckUpdate asks GitHub for the latest release.
+ * @returns {$CancellablePromise<$models.UpdateInfo>}
+ */
+export function CheckUpdate() {
+    return $Call.ByID(586574094);
+}
+
+/**
  * EditConfig opens config.toml ("config") or style.css ("style") in the
  * user's editor. style.css is created from the default stylesheet first if it
  * doesn't exist. Press Ctrl-r (or :reload) afterwards to apply the changes.
@@ -42,6 +58,16 @@ export function EditFile() {
  */
 export function GetDocument() {
     return $Call.ByID(752209818);
+}
+
+/**
+ * InstallUpdate downloads and verifies the release CheckUpdate found, then
+ * restarts katdown as that version with the same file open. The updater sends
+ * download progress to the frontend as updater.EventDownloadProgress.
+ * @returns {$CancellablePromise<void>}
+ */
+export function InstallUpdate() {
+    return $Call.ByID(2443992793);
 }
 
 /**

@@ -15,6 +15,7 @@ katdown [-html] [-scripts] [-makeconfig] [-makestyle] [-updateconfig] [-v | -ver
 - `katdown -makeconfig` creates `~/.config/katdown/config.toml` (the standard config folder on each OS) with every setting at its default, then exits. katdown also does this by itself on first start.
 - `katdown -updateconfig` adds every setting your existing `config.toml` doesn't have (for example ones added in a newer katdown) as commented-out lines with their explanations, so you only need to uncomment and edit them. Your own settings and comments are left as they are; missing keys go into their `[table]`, and missing tables are added at the end with their `[table]` header already on. Running it again adds nothing new.
 - `katdown -makestyle` creates `style.css` in the same folder containing the default stylesheet, then exits.
+- `katdown -checkupdate` says whether a newer version has been released, then exits. To install it, see [Updating](#updating).
 - `katdown -version` (or `-v`) prints the version, then exits.
 
 ## If you use linux through a windows computer using WSL/WSL2 in a mixed environment I got you.
@@ -90,6 +91,15 @@ wails3 task install-windows        # or: task install-windows
 ```
 
 This cross-compiles `katdown.exe`, copies it to `%LOCALAPPDATA%\Programs\katdown`, adds a Start Menu shortcut and an `.md` Open with entry, and installs `katdown-win` in `~/.local/bin` for opening files from the WSL shell. If that folder isn't on the Windows `PATH`, it asks whether to add it; answer up front with `WIN_PATH=true` or `WIN_PATH=false`. See [Building](#building) for the standalone Windows installer.
+
+## Updating
+
+`:update`, or **Check for updates** in the `?` help, looks for a newer release on GitHub. If there is one, it shows the release notes, and **Update and restart** downloads it, checks it against the release's SHA-256 checksum, replaces katdown and reopens the file you were reading. If the new version can't be started, the old one is put back. katdown never looks for updates by itself.
+
+- The Linux and the Windows copy (`katdown-win`) are updated separately.
+- katdown has to be able to write to the folder it is in, as it can in `~/.local/bin` and in the Windows installer's default folder. Otherwise, or if you built it for GTK 4, it only links to the release.
+- A copy you built yourself is replaced by the released one. There are releases for Linux and Windows on amd64.
+- Versions before 2.11.0 can't update themselves; install a newer one once by hand.
 
 ## Settings
 
@@ -209,6 +219,7 @@ Links: web links open in the system browser, relative `.md` links open in katdow
 | `:set theme=dark\|light\|system`, `:set toc=overlay\|sidebar`, `:set width=60rem` | change a setting until katdown closes (not saved; reloads keep it). `:set theme` shows the current value, `:set all` shows them all |
 | `:zoom [1.2 \| 120%]` | text size; with nothing, reset |
 | `:config`, `:style` | edit `config.toml` or `style.css` in your editor (`:style` creates it from the default first); `:reload` applies the changes |
+| `:update` | look for a newer version and offer to install it (see [Updating](#updating)) |
 | `:reload`, `:edit`, `:toc`, `:help`, `:back`, `:forward`, `:noh`, `:q` | same as `Ctrl-r`, `e`, `t`, `?`, `H`, `L`, `Esc` (clear search) and `q` |
 
 ## Building

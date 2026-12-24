@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/updater"
 
 	"katdown/internal/config"
 	"katdown/internal/editor"
@@ -53,6 +55,13 @@ type App struct {
 	watcher *watch.Watcher
 	// home is the page's own address, for webnav.go.
 	home string
+
+	// updates is nil if this build can't look for updates. The rest is for a
+	// found release and a running InstallUpdate; see update.go.
+	updates      updateEngine
+	release      *updater.Release
+	cancelUpdate context.CancelFunc
+	updateDone   chan struct{}
 }
 
 // Document is everything the frontend needs to display the current file.
@@ -133,6 +142,7 @@ func (a *App) pickFile(dir string) string {
 
 // ServiceShutdown is called by Wails when the app quits.
 func (a *App) ServiceShutdown() error {
+	a.stopUpdate()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.watcher != nil {

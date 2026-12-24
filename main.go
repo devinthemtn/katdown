@@ -11,6 +11,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/updater"
 
 	"katdown/internal/config"
 )
@@ -22,16 +23,20 @@ var assets embed.FS
 var icon []byte
 
 func main() {
+	// Never returns in the process that swaps in an update.
+	updater.HandleHelperMode()
+
 	makeConfig := flag.Bool("makeconfig", false, "create config.toml with the default settings, then exit")
 	makeStyle := flag.Bool("makestyle", false, "create style.css with the default stylesheet, then exit")
 	updateConfig := flag.Bool("updateconfig", false, "add settings missing from an existing config.toml (e.g. new in this version) as comments, then exit")
 	rawHTML := flag.Bool("html", false, "don't sanitize raw HTML in the document (allows styles and event handlers; <script> tags don't run); only for files you trust")
 	scripts := flag.Bool("scripts", false, "like -html, and also run <script> tags in the document, for this session only; only for files you trust")
+	checkUpdate := flag.Bool("checkupdate", false, "say whether a newer version has been released, then exit")
 	var showVersion bool
 	flag.BoolVar(&showVersion, "version", false, "print the version, then exit")
 	flag.BoolVar(&showVersion, "v", false, "shorthand for -version")
 	flag.Usage = func() {
-		fmt.Fprintf(flag.CommandLine.Output(), "Usage: katdown [-html] [-scripts] [-makeconfig] [-makestyle] [-updateconfig] [-v | -version] [file.md]\n\n")
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage: katdown [-html] [-scripts] [-makeconfig] [-makestyle] [-updateconfig] [-checkupdate] [-v | -version] [file.md]\n\n")
 		flag.PrintDefaults()
 		if p, err := config.SettingsPath(); err == nil {
 			fmt.Fprintf(flag.CommandLine.Output(), "\nSettings:          %s\n", p)
@@ -40,10 +45,19 @@ func main() {
 			fmt.Fprintf(flag.CommandLine.Output(), "Custom stylesheet: %s\n", p)
 		}
 	}
-	flag.Parse()
+	args, restarted := commandArgs()
+	flag.CommandLine.Parse(args) // exits on an error
 
 	if showVersion {
 		fmt.Println("katdown", version)
+		return
+	}
+
+	if *checkUpdate {
+		if err := printUpdateCheck(); err != nil {
+			fmt.Fprintln(os.Stderr, "katdown:", err)
+			os.Exit(1)
+		}
 		return
 	}
 
@@ -70,11 +84,14 @@ func main() {
 		if err == nil {
 			err = checkFile(abs)
 		}
-		if err != nil {
+		switch {
+		case err == nil:
+			path = abs
+		case restarted: // the file is gone since; ask for another
+		default:
 			fmt.Fprintln(os.Stderr, "katdown:", err)
 			os.Exit(1)
 		}
-		path = abs
 	}
 
 	// First run: write the default config.toml so there is a file to edit.
@@ -102,6 +119,8 @@ func main() {
 			ProgramName: "katdown",
 		},
 	})
+	app.initUpdates()
+	go finishUpdate()
 	app.window = app.wails.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            app.title(""),
 		Width:            settings.Window.Width,

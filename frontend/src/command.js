@@ -12,6 +12,7 @@ import {ListFiles, Quit, RecentFiles} from '../bindings/katdown/app';
 import * as help from './help';
 import * as search from './search';
 import * as toc from './toc';
+import * as update from './update';
 
 const HISTORY_KEY = 'katdown-command-history';
 const HISTORY_MAX = 100;
@@ -76,6 +77,8 @@ const COMMANDS = [
     {names: ['config'], desc: 'edit config.toml (then :reload)', run: () => A.editConfig('config')},
     {names: ['style'], desc: 'edit style.css, creating it from the default', run: () => A.editConfig('style')},
     {names: ['help'], desc: 'key help', run: () => help.open()},
+    // Not awaited: the window reports how it goes.
+    {names: ['update'], desc: 'look for a newer version of katdown', run: () => { update.open(); }},
     {names: ['quit', 'q'], desc: 'quit katdown', run: () => Quit()},
 ];
 

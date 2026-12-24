@@ -13,9 +13,12 @@ for (const id of ['code-style', 'doc-style']) {
 }
 
 vi.mock('../bindings/katdown/app', () => ({
+    CancelUpdate: vi.fn(async () => {}),
+    CheckUpdate: vi.fn(async () => ({current: '1.0.0', latest: ''})),
     EditConfig: vi.fn(async () => {}),
     EditFile: vi.fn(async () => {}),
     GetDocument: vi.fn(async () => ({})),
+    InstallUpdate: vi.fn(async () => {}),
     ListFiles: vi.fn(async () => []),
     OpenExternal: vi.fn(async () => {}),
     OpenFile: vi.fn(async () => {}),

@@ -1,6 +1,7 @@
 // The `?` key overlay listing katdown's keys, one card per group.
 
 import {Version} from '../bindings/katdown/app';
+import * as update from './update';
 
 const KEYS = [
     ['Scrolling', [
@@ -61,7 +62,15 @@ overlay.setAttribute('aria-label', 'Keyboard shortcuts');
 const panel = el('div', 'panel');
 const header = el('div', 'header');
 const version = el('span', 'version');
-Version().then((v) => { version.textContent = `katdown ${v}`; }).catch(() => {});
+const versionText = el('span');
+Version().then((v) => { versionText.textContent = `katdown ${v}`; }).catch(() => {});
+const updateButton = el('button', '', 'Check for updates');
+updateButton.type = 'button';
+updateButton.addEventListener('click', () => {
+    close();
+    update.open();
+});
+version.append(versionText, updateButton);
 header.append(el('h2', '', 'Keys'), version);
 panel.append(header);
 

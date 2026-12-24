@@ -4,6 +4,7 @@ import * as command from './command';
 import * as help from './help';
 import * as search from './search';
 import * as toc from './toc';
+import * as update from './update';
 import * as viewer from './viewer';
 
 const LINE = 60;
@@ -48,6 +49,10 @@ export function initKeys({openFile, reload, edit, back, forward}) {
         const t = e.target;
         if (t instanceof Element && (t.isContentEditable || t.closest(TEXT_FIELDS))) return;
 
+        if (update.isOpen()) {
+            update.onKey(e);
+            return;
+        }
         if (viewer.isOpen()) {
             viewer.onKey(e);
             return;

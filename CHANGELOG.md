@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- katdown can update itself: `:update`, or **Check for updates** in the `?` help, looks for a newer release, shows its notes, and downloads, verifies and installs it if you want, reopening the file you were reading. It only looks when you ask.
+- `katdown -checkupdate` says whether a newer version has been released.
+
 ## 2.10.1 — 2026-12-23
 
 ### Fixed
