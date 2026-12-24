@@ -2,6 +2,8 @@ import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import * as app from '../bindings/katdown/app';
 import {Events} from '@wailsio/runtime';
 import * as command from '../src/command';
+import {renderDiagrams} from '../src/diagrams';
+import * as search from '../src/search';
 import * as viewer from '../src/viewer';
 import {flush, key} from './helpers';
 
@@ -44,6 +46,11 @@ beforeAll(async () => {
     }));
     app.ResolveRelative.mockImplementation(async (href) => {
         const p = '/d/' + href.split('#')[0].replace(/^\.\//, '');
+        if (!(p in files)) throw new Error(`no such file: ${p}`);
+        return p;
+    });
+    app.ResolvePath.mockImplementation(async (typed) => {
+        const p = typed.startsWith('/') ? typed : '/d/' + typed;
         if (!(p in files)) throw new Error(`no such file: ${p}`);
         return p;
     });
@@ -142,6 +149,18 @@ describe('loading', () => {
         expect(content.querySelector('video').getAttribute('poster')).toBe(media('p.jpg'));
         expect(content.querySelector('source').getAttribute('src')).toBe(media('v.mp4'));
     });
+
+    it('points local srcset images at the media route, keeping descriptors', async () => {
+        files['/d/c.md'] = '<picture><source srcset="../dark.png"><img srcset="a.png 1x, https://x.org/w,1.png 2x,data:image/png;base64,AA== 3x, b.png, c.png 4x"></picture>';
+        current = '/d/c.md';
+        changed();
+        await settle();
+        const media = (src) => `/_katdown/media?src=${encodeURIComponent(src)}`;
+        expect(content.querySelector('source').getAttribute('srcset')).toBe(media('../dark.png'));
+        expect(content.querySelector('img').getAttribute('srcset')).toBe(
+            `${media('a.png')} 1x, https://x.org/w,1.png 2x, data:image/png;base64,AA== 3x, ${media('b.png')}, ${media('c.png')} 4x`);
+        files['/d/c.md'] = '<p>c</p>';
+    });
 });
 
 describe('loading in quick succession', () => {
@@ -159,6 +178,44 @@ describe('loading in quick succession', () => {
         release();
         await settle();
         expect(html()).toBe(files['/d/a.md']);
+    });
+
+    // Holds up drawing the diagrams of the next load, as Mermaid does the first time.
+    function slowDiagrams() {
+        let release;
+        const slow = new Promise((r) => { release = r; });
+        renderDiagrams.mockImplementationOnce(() => slow);
+        return release;
+    }
+
+    it('still goes to the linked heading if the file is saved while it loads', async () => {
+        const jumps = [];
+        const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function () { jumps.push(this.id); });
+        const release = slowDiagrams();
+        click('a[href="b.md#sec"]');
+        await settle();
+        expect(jumps).toEqual([]);
+        changed();
+        await settle();
+        release();
+        await settle();
+        spy.mockRestore();
+        expect(jumps).toEqual(['sec']);
+    });
+
+    it('does not carry a search into another file saved while it loads', async () => {
+        search.open();
+        const input = document.querySelector('#katdown-cmdline input');
+        input.value = 'e';
+        key('Enter', {}, input);
+        const release = slowDiagrams();
+        click('a[href="b.md#sec"]');
+        await settle();
+        changed();
+        await settle();
+        release();
+        await settle();
+        expect(content.querySelector('mark')).toBeNull();
     });
 
     it('shows a failed load on the page', async () => {
@@ -202,6 +259,40 @@ describe('links', () => {
         expect(errors).toEqual([]);
     });
 
+    it('finds headings whose ids katdown uses itself, and old <a name> anchors', async () => {
+        files['/d/c.md'] = '<a href="#code-style">s</a><a href="#content">c</a><a href="#old">o</a>'
+            + '<h2 id="code-style">Code Style</h2><h2 id="content">Content</h2><a name="old"></a>';
+        current = '/d/c.md';
+        changed();
+        await settle();
+        const jumps = [];
+        const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function () { jumps.push(this); });
+        for (const a of content.querySelectorAll('a[href]')) a.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
+        spy.mockRestore();
+        expect(jumps).toEqual([...content.querySelectorAll('h2'), content.querySelector('a[name]')]);
+        files['/d/c.md'] = '<p>c</p>';
+    });
+
+    it('opens links in Mermaid diagrams (xlink:href) in the browser', () => {
+        content.insertAdjacentHTML('beforeend', '<pre class="mermaid"><svg><a xlink:href="https://m.org"><text>n</text></a></svg></pre>');
+        const e = new MouseEvent('click', {bubbles: true, cancelable: true});
+        content.querySelector('svg text').dispatchEvent(e);
+        expect(e.defaultPrevented).toBe(true);
+        expect(app.OpenExternal).toHaveBeenCalledWith('https://m.org');
+    });
+
+    it('treats a middle click like a click, but not a right click', () => {
+        const press = (button) => {
+            const e = new MouseEvent('auxclick', {bubbles: true, cancelable: true, button});
+            content.querySelector('a[href^="https"]').dispatchEvent(e);
+            return e.defaultPrevented;
+        };
+        expect(press(2)).toBe(false);
+        expect(app.OpenExternal).not.toHaveBeenCalled();
+        expect(press(1)).toBe(true);
+        expect(app.OpenExternal).toHaveBeenCalledWith('https://x.org');
+    });
+
     it('ignores links to other files', async () => {
         click('a[href="pic.png"]');
         await settle();
@@ -225,6 +316,38 @@ describe('H / L history', () => {
         expect(current).toBe('/d/b.md');
     });
 
+    it('ignores a second H while the first is still loading', async () => {
+        await runCommand('e b.md');
+        await runCommand('e c.md');
+        key('H');
+        key('H');
+        await settle();
+        expect(current).toBe('/d/b.md');
+        key('L');
+        await settle();
+        expect(current).toBe('/d/c.md');
+        key('H');
+        await settle();
+        key('H');
+        await settle();
+        expect(current).toBe('/d/a.md');
+        key('L');
+        await settle();
+        expect(current).toBe('/d/b.md');
+    });
+
+    it('H works again after a move that failed', async () => {
+        await runCommand('e b.md');
+        app.OpenPath.mockImplementationOnce(async () => { throw new Error('gone'); });
+        key('H');
+        await settle();
+        expect(current).toBe('/d/b.md');
+        await runCommand('e c.md');
+        key('H');
+        await settle();
+        expect(current).toBe('/d/b.md');
+    });
+
     it('keeps the history in sessionStorage so it survives a page reload', async () => {
         click('a[href="b.md#sec"]');
         await settle();
@@ -240,6 +363,14 @@ describe('H / L history', () => {
         expect(current).toBe('/d/c.md');
         await runCommand('back');
         expect(current).toBe('/d/a.md');
+    });
+
+    it(':e takes # and % in a path literally', async () => {
+        files['/d/C#/100%.md'] = '<p>odd</p>';
+        await runCommand('e C#/100%.md');
+        expect(current).toBe('/d/C#/100%.md');
+        expect(html()).toBe('<p>odd</p>');
+        delete files['/d/C#/100%.md'];
     });
 
     it(':e shows an error for a missing file', async () => {

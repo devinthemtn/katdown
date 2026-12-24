@@ -130,13 +130,13 @@ async function execute(text, target) {
 
 const headingsMatching = (text) => {
     const t = text.toLowerCase();
-    return toc.headingsNow().filter((h) => h.textContent.toLowerCase().includes(t));
+    return toc.headingsNow().filter((h) => toc.headingText(h).toLowerCase().includes(t));
 };
 
 function runHeading(arg, target) {
     const t = arg.toLowerCase();
     const hs = headingsMatching(arg);
-    const h = target ?? hs.find((x) => x.textContent.trim().toLowerCase() === t) ?? hs[0];
+    const h = target ?? hs.find((x) => toc.headingText(x).trim().toLowerCase() === t) ?? hs[0];
     if (!h) return `No heading matching: ${arg}`;
     toc.goTo(h);
     return '';
@@ -144,7 +144,7 @@ function runHeading(arg, target) {
 
 function completeHeading(arg) {
     return headingsMatching(arg).map((h) => ({
-        value: h.textContent.trim(),
+        value: toc.headingText(h).trim(),
         desc: h.tagName.toLowerCase(),
         level: Number(h.tagName[1]),
         target: h,
@@ -244,6 +244,11 @@ async function suggest() {
     } else {
         const {cmd} = lookup(name);
         if (cmd?.complete) {
+            // The old suggestions don't fit what is typed now, so Enter and
+            // Tab mustn't act on them while the new ones load.
+            items = [];
+            selected = -1;
+            list.querySelector('.selected')?.classList.remove('selected');
             const found = await cmd.complete(arg);
             if (n !== seq) return; // the text changed while this was loading
             next = found.map((it) => ({...it, label: it.label ?? it.value, value: `${name} ${it.value}`}));
@@ -282,6 +287,7 @@ function render() {
             li.append(desc);
         }
         li.addEventListener('click', () => {
+            if (items[i] !== it) return; // new suggestions are loading
             select(i);
             accept();
         });

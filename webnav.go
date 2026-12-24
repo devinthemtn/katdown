@@ -11,7 +11,8 @@ import (
 // The window can still end up on a real webpage: a link dragged onto it, a
 // link in an -html iframe or form, a document script. That page has none of
 // katdown's keys, so after every page load the script below is run in it. On
-// any page but katdown's own it adds two small buttons, back to the document
+// any page but katdown's own, including a local file served from katdown's
+// address, it adds two small buttons, back to the document
 // and back one step, and binds Backspace / H to back and Esc to the document.
 // Wails keeps ExecJS working on such pages once its runtime has loaded once.
 
@@ -49,7 +50,8 @@ func webNavScript(home string) string {
 
 const webNavJS = `(() => {
 const home = HOME;
-if (location.origin === new URL(home).origin || window.__katdownNav) return;
+const own = new URL(home);
+if ((location.origin === own.origin && location.pathname === own.pathname) || window.__katdownNav) return;
 window.__katdownNav = true;
 const toDoc = () => { location.href = home; };
 const back = () => history.back();

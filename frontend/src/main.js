@@ -2,7 +2,7 @@ import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import './app.css';
 
-import {EditConfig, EditFile, GetDocument, OpenExternal, OpenFile, OpenPath, ResolveRelative, SetHome} from '../bindings/katdown/app';
+import {EditConfig, EditFile, GetDocument, OpenExternal, OpenFile, OpenPath, ResolvePath, ResolveRelative, SetHome} from '../bindings/katdown/app';
 import {Events} from '@wailsio/runtime';
 import {redrawDiagrams, renderDiagrams} from './diagrams';
 import * as command from './command';
@@ -26,6 +26,8 @@ const forward = [];
 // Where to put the view once pending.path loads: at pending.anchor, or at
 // pending.scroll for a history move (which mustn't record itself again).
 let pending = null;
+// The file an H / L press is on its way to; further presses wait for it.
+let moving = '';
 
 // H / L history and the reading position are kept in sessionStorage, so they
 // survive the page reloading, as it does when coming back from a webpage the
@@ -85,17 +87,28 @@ function scrollToAnchor(id) {
     try {
         decoded = decodeURIComponent(id);
     } catch { /* a stray % (#100%): use it as written */ }
-    document.getElementById(decoded)?.scrollIntoView();
+    // Only inside the document: katdown's own elements have ids too. Old
+    // READMEs mark places with <a name="…"> instead of an id.
+    const target = [...content.querySelectorAll('[id]')].find((el) => el.id === decoded)
+        ?? [...content.querySelectorAll('a[name]')].find((el) => el.getAttribute('name') === decoded);
+    target?.scrollIntoView();
 }
 
 // Each load gets a number; one overtaken by a newer load (saves in quick
 // succession, or switching files mid-render) stops, so it can't put back an
 // older document or scroll position.
 let loadSeq = 0;
+// Where the view goes once the running load is done: {path, scroll, anchor,
+// fresh}. A load that overtakes another one for the same file takes it over.
+let landing = null;
 
 // load, reporting a failure on the page instead of as an unhandled rejection.
 function reload() {
-    return load().catch((err) => showError(`Could not load the document: ${err?.message ?? err}`));
+    return load().catch((err) => {
+        landing = null;
+        moving = '';
+        showError(`Could not load the document: ${err?.message ?? err}`);
+    });
 }
 
 async function load() {
@@ -112,13 +125,22 @@ async function load() {
     const sameFile = doc.path === currentPath;
     const target = pending?.path === doc.path ? pending : null;
     if (target) pending = null;
+    if (doc.path === moving || !sameFile) moving = '';
     if (!sameFile && currentPath && !target?.history) {
         back.push({path: currentPath, scroll: window.scrollY});
         forward.length = 0;
     }
     if (!sameFile) viewer.close();
     if (!sameFile) queueMicrotask(saveHistory);
-    const scroll = sameFile ? window.scrollY : target?.scroll ?? 0;
+    if (!sameFile || landing?.path !== doc.path) {
+        landing = {
+            path: doc.path,
+            scroll: sameFile ? window.scrollY : target?.scroll ?? 0,
+            anchor: target?.anchor,
+            fresh: !sameFile,
+        };
+    }
+    const {scroll, anchor, fresh} = landing;
     currentPath = doc.path;
 
     if (doc.error) {
@@ -135,8 +157,9 @@ async function load() {
     if (seq !== loadSeq) return; // the newer load finishes the job
     if (doc.scripts && !doc.error) runScripts(content);
     window.scrollTo(0, scroll);
-    if (target?.anchor) scrollToAnchor(target.anchor);
-    search.refresh(sameFile);
+    if (anchor) scrollToAnchor(anchor);
+    landing = null;
+    search.refresh(!fresh);
     toc.refresh();
 }
 
@@ -161,9 +184,35 @@ function localizeMedia(root) {
     for (const el of root.querySelectorAll('img[src], video[src], audio[src], source[src], video[poster]')) {
         for (const attr of ['src', 'poster']) {
             const src = el.getAttribute(attr);
-            if (src && isLocalSrc(src)) el.setAttribute(attr, `/_katdown/media?src=${encodeURIComponent(src)}`);
+            if (src && isLocalSrc(src)) el.setAttribute(attr, mediaURL(src));
         }
     }
+    for (const el of root.querySelectorAll('img[srcset], source[srcset]')) {
+        el.setAttribute('srcset', localizeSrcset(el.getAttribute('srcset')));
+    }
+}
+
+const mediaURL = (src) => `/_katdown/media?src=${encodeURIComponent(src)}`;
+
+// Does the same for each URL in a srcset ("a.png 1x, b.png 2x"). As in the HTML
+// spec, a URL runs to the next space and may contain commas, but not end in one.
+function localizeSrcset(srcset) {
+    const out = [];
+    let rest = srcset.replace(/^[\s,]+/, '');
+    while (rest) {
+        let [url] = rest.match(/^\S+/);
+        let descriptor = '';
+        rest = rest.slice(url.length);
+        if (url.endsWith(',')) {
+            url = url.replace(/,+$/, '');
+        } else {
+            [descriptor] = rest.match(/^[^,]*/);
+            rest = rest.slice(descriptor.length);
+        }
+        out.push(`${isLocalSrc(url) ? mediaURL(url) : url} ${descriptor.trim()}`.trim());
+        rest = rest.replace(/^[\s,]+/, '');
+    }
+    return out.join(', ');
 }
 
 function isLocalSrc(src) {
@@ -198,10 +247,11 @@ function setOption(name, value) {
     return '';
 }
 
-// Opens the file at path (absolute, or relative to the current file) the same
-// way following a link does, so H comes back here.
-async function openPath(href) {
-    const path = await ResolveRelative(href);
+// Opens file (absolute, or relative to the current file) the same
+// way following a link does, so H comes back here. file is a plain path, not a
+// URL: # and % in it are part of the name.
+async function openPath(file) {
+    const path = await ResolvePath(file);
     if (path === currentPath) return;
     pending = {path};
     try {
@@ -212,27 +262,32 @@ async function openPath(href) {
     }
 }
 
-// H / L: reopen the file before or after this one, where it was left.
+// H / L: reopen the file before or after this one, where it was left. Ignored
+// while the last move is still loading, as currentPath is out of date until then.
 function move(from, to) {
+    if (moving) return;
     const entry = from.pop();
     if (!entry) return;
     to.push({path: currentPath, scroll: window.scrollY});
     pending = {...entry, history: true};
+    moving = entry.path;
     OpenPath(entry.path).catch((err) => {
         to.pop();
         pending = null;
+        moving = '';
         showError(`Could not open ${entry.path}: ${err}`);
     });
 }
 
 // Links: external ones go to the system browser, #anchors scroll in place,
 // relative .md files open in katdown. Nothing navigates the webview away.
-content.addEventListener('click', (e) => {
-    const a = e.target.closest('a[href]');
-    if (!a) return;
+function followLink(e) {
+    const a = e.target.closest('a');
+    // Links in Mermaid diagrams are SVG ones, with an xlink:href.
+    const href = a?.getAttribute('href') ?? a?.getAttribute('xlink:href');
+    if (href == null) return;
     e.preventDefault();
 
-    const href = a.getAttribute('href');
     if (href.startsWith('#')) {
         scrollToAnchor(href.slice(1));
     } else if (/^(https?|mailto):/i.test(href)) {
@@ -243,9 +298,15 @@ content.addEventListener('click', (e) => {
             if (path === currentPath) return scrollToAnchor(anchor);
             pending = {path, anchor};
             return OpenPath(path);
-        }).catch((err) => console.warn('katdown:', err));
+        }).catch((err) => {
+            pending = null;
+            console.warn('katdown:', err);
+        });
     }
-});
+}
+content.addEventListener('click', followLink);
+// A middle click fires auxclick instead, and would navigate the window too.
+content.addEventListener('auxclick', (e) => e.button === 1 && followLink(e));
 
 initKeys({
     openFile: () => OpenFile(),

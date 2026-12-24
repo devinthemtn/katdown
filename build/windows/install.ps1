@@ -21,7 +21,10 @@ New-Item -Force "$classes\katdown.md\shell\open\command" | Set-ItemProperty -Nam
 Set-ItemProperty "$classes\katdown.md" -Name '(default)' -Value 'Markdown document'
 
 foreach ($ext in '.md', '.markdown') {
-    New-Item -Force "$classes\$ext\OpenWithProgids" | New-ItemProperty -Force -Name 'katdown.md' -Value '' | Out-Null
+    # Other apps list themselves here too, and New-Item -Force would empty the key.
+    $progids = "$classes\$ext\OpenWithProgids"
+    if (-not (Test-Path $progids)) { New-Item -Force $progids | Out-Null }
+    New-ItemProperty -Force $progids -Name 'katdown.md' -Value '' | Out-Null
 }
 
 $app = "$classes\Applications\katdown.exe"

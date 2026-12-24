@@ -7,6 +7,7 @@ package svx
 
 import (
 	"html"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -93,10 +94,23 @@ func Prepare(src []byte, docPath string) []byte {
 			if !ok {
 				return s
 			}
-			return m[1] + `="` + html.EscapeString(p) + `"`
+			return m[1] + `="` + html.EscapeString(fileURL(p)) + `"`
 		})
 	}
 	return []byte(strings.Join(kept, ""))
+}
+
+// fileURL returns the slash-separated absolute path p in a form that works as
+// a URL in an attribute: percent-encoded, so spaces, # and % survive, and with
+// file:// where p could be mistaken for a scheme (C:/) or a host (//server).
+func fileURL(p string) string {
+	if strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "//") {
+		return (&url.URL{Path: p}).EscapedPath()
+	}
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return "file://" + (&url.URL{Path: p}).EscapedPath()
 }
 
 // collectImports adds the default imports in script whose path katdown can

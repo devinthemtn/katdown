@@ -20,7 +20,8 @@ type Watcher struct {
 
 // File watches path and calls onChange after writes settle. It watches the
 // parent directory because many editors save by writing a temp file and
-// renaming it over the original, which drops a watch on the file itself.
+// renaming it over the original, which drops a watch on the file itself. If
+// path is a symlink, the file it points to is watched as well.
 func File(path string, onChange func()) (*Watcher, error) {
 	fw, err := fsnotify.NewWatcher()
 	if err != nil {
@@ -30,12 +31,27 @@ func File(path string, onChange func()) (*Watcher, error) {
 		fw.Close()
 		return nil, err
 	}
+	path = filepath.Clean(path)
 	w := &Watcher{fs: fw, done: make(chan struct{})}
-	go w.loop(filepath.Clean(path), onChange)
+	go w.loop(path, w.watchTarget(path, path), onChange)
 	return w, nil
 }
 
-func (w *Watcher) loop(path string, onChange func()) {
+// watchTarget returns the file path really is once symlinks are followed, and
+// watches its folder too if that is another one. A link that leads nowhere
+// (for now) gives prev.
+func (w *Watcher) watchTarget(path, prev string) string {
+	real, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return prev
+	}
+	if filepath.Dir(real) != filepath.Dir(path) {
+		w.fs.Add(filepath.Dir(real)) // on failure, only the link is watched
+	}
+	return real
+}
+
+func (w *Watcher) loop(path, real string, onChange func()) {
 	var timer *time.Timer
 	for {
 		select {
@@ -48,8 +64,12 @@ func (w *Watcher) loop(path string, onChange func()) {
 			if !ok {
 				return
 			}
-			if filepath.Clean(ev.Name) != path || !ev.Has(fsnotify.Write|fsnotify.Create|fsnotify.Rename) {
+			name := filepath.Clean(ev.Name)
+			if (name != path && name != real) || !ev.Has(fsnotify.Write|fsnotify.Create|fsnotify.Rename) {
 				continue
+			}
+			if name == path {
+				real = w.watchTarget(path, real) // the link may point elsewhere now
 			}
 			if timer == nil {
 				timer = time.AfterFunc(debounce, onChange)

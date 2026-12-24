@@ -13,7 +13,7 @@ func TestWebNavScript(t *testing.T) {
 	if strings.Contains(js, "HOME") {
 		t.Error("placeholder left in script")
 	}
-	if !strings.Contains(js, "location.origin === new URL(home).origin") {
+	if !strings.Contains(js, "location.pathname === own.pathname") {
 		t.Error("script lacks the own-page guard")
 	}
 }

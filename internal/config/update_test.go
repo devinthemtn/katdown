@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -127,6 +128,27 @@ func TestUpdateSettingsFile(t *testing.T) {
 	data, _ := os.ReadFile(path)
 	if !strings.HasPrefix(string(data), "theme = \"light\"\n") || !strings.Contains(string(data), "\n[toc]\n") {
 		t.Errorf("config.toml after update:\n%s", data)
+	}
+}
+
+func TestUpdateSettingsKeepsSymlink(t *testing.T) {
+	writeSettings(t, "theme = \"light\"\n")
+	path, _ := SettingsPath()
+	real := filepath.Join(t.TempDir(), "dotfiles.toml")
+	if err := os.Rename(path, real); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, path); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	if _, _, _, err := UpdateSettings(); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Lstat(path); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("config.toml is no longer a symlink: %v, %v", fi, err)
+	}
+	if data, _ := os.ReadFile(real); !strings.Contains(string(data), "[toc]") {
+		t.Errorf("the real file was not updated:\n%s", data)
 	}
 }
 

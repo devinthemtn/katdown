@@ -22,6 +22,7 @@ vi.mock('../bindings/katdown/app', () => ({
     OpenPath: vi.fn(async () => {}),
     Quit: vi.fn(async () => {}),
     RecentFiles: vi.fn(async () => []),
+    ResolvePath: vi.fn(async (p) => p),
     ResolveRelative: vi.fn(async (href) => href),
     SetHome: vi.fn(async () => {}),
     Version: vi.fn(async () => 'test'),

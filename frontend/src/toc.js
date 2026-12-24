@@ -41,6 +41,14 @@ hint.textContent = HINTS[mode];
 
 export const headingsNow = () => [...content.querySelectorAll(SELECTOR)];
 
+/** A heading's text, with formulas as their TeX rather than KaTeX's output. */
+export function headingText(h) {
+    if (!h.querySelector('.math')) return h.textContent;
+    const copy = h.cloneNode(true);
+    for (const m of copy.querySelectorAll('.math')) m.textContent = m.dataset.src ?? m.textContent;
+    return copy.textContent;
+}
+
 // Distance from the heading to where scrollIntoView puts it (its scroll-margin).
 const offset = (h) => h.getBoundingClientRect().top - (parseFloat(getComputedStyle(h).scrollMarginTop) || 0);
 
@@ -103,7 +111,7 @@ function build() {
     headings.forEach((h, i) => {
         const li = document.createElement('li');
         li.className = `level-${h.tagName[1]}`;
-        li.textContent = h.textContent;
+        li.textContent = headingText(h);
         li.addEventListener('click', () => go(i));
         list.append(li);
     });

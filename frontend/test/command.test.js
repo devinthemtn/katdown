@@ -243,3 +243,27 @@ describe('history and closing', () => {
         expect(command.isOpen()).toBe(true);
     });
 });
+
+describe('typing ahead of the suggestions', () => {
+    it('Enter runs what was typed, not the folder chosen before', async () => {
+        ListFiles.mockImplementationOnce(async () => ['docs/', 'dist/']);
+        command.open();
+        await type('e d');
+        key('Tab', {}, input);
+        expect(input.value).toBe('e docs/');
+        ListFiles.mockImplementationOnce(() => new Promise(() => {})); // never answers
+        await type('e docs/a.md');
+        key('Tab', {}, input);
+        expect(input.value).toBe('e docs/a.md');
+        key('Enter', {}, input);
+        await flush();
+        expect(A.openPath).toHaveBeenCalledWith('docs/a.md');
+    });
+
+    it('finds headings by the TeX of their formulas', async () => {
+        document.getElementById('content').innerHTML = '<h2 id="m">The <span class="math" data-src="O(n^2)">O(n2)O(n^2)</span> way</h2>';
+        const spy = vi.spyOn(document.getElementById('m'), 'scrollIntoView');
+        await run('h The O(n^2) way');
+        expect(spy).toHaveBeenCalled();
+    });
+});

@@ -68,7 +68,7 @@ func main() {
 	if flag.NArg() == 1 {
 		abs, err := filepath.Abs(flag.Arg(0))
 		if err == nil {
-			_, err = os.Stat(abs)
+			err = checkFile(abs)
 		}
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "katdown:", err)

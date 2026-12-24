@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+Data loss:
+
+- Installing the Windows build from WSL removed other apps from Windows' per-user "Open with" list for `.md` and `.markdown` files.
+- The Windows uninstaller deleted everything in the install folder, even if katdown was installed into a folder with other files. It now deletes only its own.
+- On Linux, an editor opened with `e` could be killed, losing unsaved text, if katdown was closed first.
+- `-updateconfig` replaced a symlinked `config.toml` with a regular file instead of updating the file it points to.
+
+Documents:
+
+- A line starting with `$$` but never closed turned the rest of the document into one formula.
+- Files starting with a UTF-8 byte order mark lost their first heading or front matter.
+- Images imported in `.svx` files were missing if the path had a space in it, and always on Windows.
+- Headings with math showed garbled text in the table of contents and `:heading`.
+- With `-html`, `srcset` images outside the document's folder didn't load.
+- Live reload didn't notice changes when the open file is a symlink into another folder.
+
+Links and history:
+
+- Clicking a link in a Mermaid diagram, or middle-clicking any link, replaced the document with the webpage. Both now open the browser.
+- Links to headings such as "Code Style" and "Content", whose ids katdown used itself, and to `<a name="…">` anchors did nothing.
+- If the window ended up on a local file, there were no **← Back** and **↩ Document** buttons.
+- Pressing `H` or `L` twice quickly mixed up the history.
+- Saving a file while it was still loading could lose the heading or position it was opened at.
+
+Files, search and settings:
+
+- `:e` and `:recent` couldn't open files with `#` or `%` in their path.
+- Opening a folder replaced the document with an error; now it is refused with a message.
+- `Enter` pressed quickly after typing in the `:` window could discard what was typed.
+- Search marked the wrong letters in text containing `İ`.
+- A setting with the wrong type in `config.toml` reset every setting; now only that one uses its default.
+- `editor.command` and `$VISUAL` can use quotes, `~/` and `VAR=value`; on Windows, paths with spaces work.
+- `katdown-win` says so when a file doesn't exist, instead of doing nothing.
+
 ## 2.10.0 — 2026-12-23
 
 ### Added

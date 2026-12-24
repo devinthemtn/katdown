@@ -18,6 +18,9 @@ import (
 //	$x$, $$x$$      inline: <span class="math inline">x</span>
 //	$$ on its own   block:  <div class="math display">x</div>
 //
+// A block needs a later line ending in $$, before any blank line if there is
+// text after the opening $$; without one the line is ordinary text.
+//
 // Like pandoc, an inline opening $ must be followed by a non-space and the
 // closing $ preceded by a non-space and not followed by a digit, so "$5 and
 // $10" stays text. \$ is a literal dollar sign.
@@ -167,12 +170,57 @@ func (mathBlockParser) Open(parent ast.Node, reader text.Reader, pc parser.Conte
 		}
 		node.closed = true
 		rest = rest[:end]
+	} else if closer, blank := mathBlockEnd(reader.Source(), segment.Stop, pc); closer < 0 ||
+		(!util.IsBlank(rest) && blank >= 0 && blank < closer) {
+		return nil, parser.NoChildren
 	}
 	if !util.IsBlank(rest) {
 		node.Lines().Append(text.NewSegment(segment.Start+start, segment.Start+start+len(rest)))
 	}
 	reader.AdvanceToEOL()
 	return node, parser.NoChildren
+}
+
+// mathEnds is where the next line ending in $$ and the next blank line start,
+// at or after from; -1 for none.
+type mathEnds struct{ from, closer, blank int }
+
+var mathEndsKey = parser.NewContextKey()
+
+// mathBlockEnd returns the positions of the next line ending in $$ and the
+// next blank line in src, looking from the start of a line. The result is kept
+// for later calls, so a document with many unclosed $$ is still read once.
+func mathBlockEnd(src []byte, from int, pc parser.Context) (closer, blank int) {
+	ends, ok := pc.Get(mathEndsKey).(mathEnds)
+	if !ok || from < ends.from {
+		ends = mathEnds{from: from, closer: from - 1, blank: from - 1}
+	}
+	// next is the first line at or after from that match accepts.
+	next := func(known int, match func(line []byte) bool) int {
+		if ok && from >= ends.from && (known == -1 || known >= from) {
+			return known
+		}
+		for pos := from; pos < len(src); {
+			end := len(src)
+			if i := bytes.IndexByte(src[pos:], '\n'); i >= 0 {
+				end = pos + i + 1
+			}
+			if match(src[pos:end]) {
+				return pos
+			}
+			pos = end
+		}
+		return -1
+	}
+	ends.closer = next(ends.closer, func(line []byte) bool {
+		return bytes.HasSuffix(util.TrimRightSpace(line), []byte("$$"))
+	})
+	ends.blank = next(ends.blank, func(line []byte) bool {
+		return len(bytes.Trim(line, " \t\r\n>")) == 0 // > for a blockquote
+	})
+	ends.from = from
+	pc.Set(mathEndsKey, ends)
+	return ends.closer, ends.blank
 }
 
 func (mathBlockParser) Continue(node ast.Node, reader text.Reader, pc parser.Context) parser.State {

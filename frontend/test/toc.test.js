@@ -27,6 +27,15 @@ describe('table of contents', () => {
         expect(toc.isOpen()).toBe(true);
     });
 
+    it('shows formulas in headings as TeX', () => {
+        // What math.js leaves: the TeX in data-src, KaTeX's output as content.
+        content.innerHTML = '<h2 id="m">The <span class="math inline" data-src="O(n^2)"><i>O(n2)</i><b>O(n^2)</b></span> way</h2>'
+            + '<h2 id="n">Raw <span class="math inline">x_1</span></h2>';
+        toc.open();
+        expect(entries().map((li) => li.textContent)).toEqual(['The O(n^2) way', 'Raw x_1']);
+        expect(content.querySelector('i')).not.toBeNull();
+    });
+
     it('says when there are no headings', () => {
         content.innerHTML = '<p>none</p>';
         toc.open();

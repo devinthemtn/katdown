@@ -31,6 +31,21 @@ describe('search', () => {
         expect(status.textContent).toBe('[1/4]');
     });
 
+    it('marks the right letters after characters that change length in lowercase', () => {
+        content.innerHTML = '<p>İstanbul kebap, son KEBAP</p><p>İİ kebap</p>';
+        find('kebap');
+        expect(marks().map((m) => m.textContent)).toEqual(['kebap', 'KEBAP', 'kebap']);
+        expect(content.textContent).toBe('İstanbul kebap, son KEBAPİİ kebap');
+    });
+
+    it('takes regular expression characters literally', () => {
+        content.innerHTML = '<p>a.b axb (a|b) [x]* $5 c:\\d/e-f</p>';
+        for (const q of ['a.b', '(a|b)', '[x]*', '$5', '\\d/e-f']) {
+            find(q);
+            expect(marks().map((m) => m.textContent)).toEqual([q]);
+        }
+    });
+
     it('is case-sensitive once the query has a capital (smartcase)', () => {
         find('CAT');
         expect(marks().map((m) => m.textContent)).toEqual(['CAT']);

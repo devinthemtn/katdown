@@ -81,7 +81,7 @@ export function OpenFile() {
 
 /**
  * OpenPath displays the file at p, an absolute path such as one returned by
- * ResolveRelative or an earlier Document.Path.
+ * ResolvePath, ResolveRelative or an earlier Document.Path.
  * @param {string} p
  * @returns {$CancellablePromise<void>}
  */
@@ -107,10 +107,22 @@ export function RecentFiles() {
 }
 
 /**
+ * ResolvePath returns the absolute path of the existing file p, as typed in :e
+ * or listed by RecentFiles: relative to the current file's directory, with a
+ * leading ~/ for the home folder. Unlike in a link, # and % are ordinary
+ * characters.
+ * @param {string} p
+ * @returns {$CancellablePromise<string>}
+ */
+export function ResolvePath(p) {
+    return $Call.ByID(389913708, p);
+}
+
+/**
  * ResolveRelative returns the file a link such as "other.md#intro" points to,
- * relative to the current file's directory (a leading ~/ is the home folder,
- * for :e). The fragment is dropped; the frontend scrolls to it once the file
- * is shown.
+ * relative to the current file's directory. The fragment is dropped; the
+ * frontend scrolls to it once the file is shown. For a path that isn't a URL,
+ * see ResolvePath.
  * @param {string} href
  * @returns {$CancellablePromise<string>}
  */

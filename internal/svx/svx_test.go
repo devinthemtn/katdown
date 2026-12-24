@@ -56,6 +56,19 @@ func TestPrepare(t *testing.T) {
 	}
 }
 
+func TestFileURL(t *testing.T) {
+	for p, want := range map[string]string{
+		"/home/u/pic.svg":             "/home/u/pic.svg",
+		"/home/u/my project/a#b%.svg": "/home/u/my%20project/a%23b%25.svg",
+		"C:/Users/a b/pic.svg":        "file:///C:/Users/a%20b/pic.svg",
+		"//wsl.localhost/x/pic.svg":   "file:////wsl.localhost/x/pic.svg",
+	} {
+		if got := fileURL(p); got != want {
+			t.Errorf("fileURL(%q) = %q, want %q", p, got, want)
+		}
+	}
+}
+
 func TestPrepareOneLineScript(t *testing.T) {
 	doc, img := project(t)
 	got := string(Prepare([]byte("<script>import p from '$lib/assets/pics/turkey.svg'</script>\n\n![](x.png)\n<img src={p}>\n"), doc))

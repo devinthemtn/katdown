@@ -150,6 +150,12 @@ func TestRenderMath(t *testing.T) {
 		{"inline display", "so $$\\sum_i x_i$$ ok", []string{`<span class="math display">\sum_i x_i</span>`}, nil},
 		{"block", "$$\n\\int_0^1 x\\,dx \\\\\ny\n$$\n", []string{"<div class=\"math display\">\\int_0^1 x\\,dx \\\\\ny</div>"}, []string{"<p>"}},
 		{"one-line block", "$$ a + b $$\n\nafter", []string{`<div class="math display"> a + b </div>`, "<p>after</p>"}, nil},
+		{"no closing line", "$$ is the shell PID.\n\n# Next\n\ntext\n", []string{"$$ is the shell PID.", "Next</h1>", "<p>text</p>"}, []string{"math"}},
+		{"no closing line, bare", "$$\nx\n\n# Next\n", []string{"Next</h1>"}, []string{"math"}},
+		{"text then a real block", "$$ is the PID.\n\n# Next\n\n$$\nx\n$$\n\nend\n", []string{"$$ is the PID.", "Next</h1>", `<div class="math display">x</div>`, "<p>end</p>"}, nil},
+		{"text after the opener", "$$ a +\nb $$\n\nend", []string{"<div class=\"math display\"> a +\nb </div>", "<p>end</p>"}, nil},
+		{"blank line in a block", "$$\na\n\nb\n$$\n\nend", []string{`<div class="math display">`, "<p>end</p>"}, []string{"<p>b"}},
+		{"in a blockquote", "> $$ is it\n>\n> more\n>\n> $$\n> x\n> $$\n", []string{"$$ is it", "<p>more</p>", `<div class="math display">x</div>`}, nil},
 		{"escaped", "$a<b$", []string{`<span class="math inline">a&lt;b</span>`}, []string{"<b"}},
 		{"prices", "It costs $5 and $10.", []string{"It costs $5 and $10."}, []string{"math"}},
 		{"space after opener", "a $ b$ c", nil, []string{"math"}},
@@ -318,5 +324,19 @@ func TestRenderMathManyDollarsIsFast(t *testing.T) {
 	}
 	if strings.Contains(out, "math") {
 		t.Error("unmatched dollars rendered as math")
+	}
+}
+
+func TestRenderMathManyUnclosedBlocksIsFast(t *testing.T) {
+	start := time.Now()
+	render(t, strings.Repeat("$$ x\n\n", 40000))
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("took %v", d)
+	}
+}
+
+func TestRenderNamedAnchor(t *testing.T) {
+	if out := render(t, "<a name=\"install\"></a>\n\n[Install](#install)\n"); !strings.Contains(out, `<a name="install"></a>`) {
+		t.Errorf("anchor removed:\n%s", out)
 	}
 }

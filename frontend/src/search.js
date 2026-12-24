@@ -151,7 +151,8 @@ function unmark() {
 
 function mark(query) {
     const smartcase = query !== query.toLowerCase();
-    const needle = smartcase ? query : query.toLowerCase();
+    // Not by comparing lowercased text: that can differ in length (İ).
+    const pattern = new RegExp(query.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&'), smartcase ? 'gu' : 'giu');
 
     const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
@@ -166,19 +167,17 @@ function mark(query) {
 
     const found = [];
     for (let node of nodes) {
-        const hay = smartcase ? node.data : node.data.toLowerCase();
         let offset = 0;
-        let idx;
-        while ((idx = hay.indexOf(needle, offset)) !== -1) {
+        for (const {0: text, index} of [...node.data.matchAll(pattern)]) {
             // Split off the match and wrap it; continue in the remainder.
-            const hit = node.splitText(idx - offset);
-            node = hit.splitText(needle.length);
+            const hit = node.splitText(index - offset);
+            node = hit.splitText(text.length);
             const m = document.createElement('mark');
             m.className = MARK;
             hit.replaceWith(m);
             m.append(hit);
             found.push(m);
-            offset = idx + needle.length;
+            offset = index + text.length;
         }
     }
     return found;

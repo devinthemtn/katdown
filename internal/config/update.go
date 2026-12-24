@@ -258,8 +258,12 @@ func UpdateSettings() (path string, added []string, created bool, err error) {
 }
 
 // replaceFile writes data to path through a temporary file, so a failed
-// write leaves the old file intact. The file keeps its permissions.
+// write leaves the old file intact. The file keeps its permissions, and a
+// symlink stays one: the file it points to is replaced.
 func replaceFile(path, data string) error {
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
 	mode := fs.FileMode(0o644)
 	if fi, err := os.Stat(path); err == nil {
 		mode = fi.Mode().Perm()

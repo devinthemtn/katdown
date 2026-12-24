@@ -9,7 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -248,12 +250,22 @@ func LoadSettings() (Settings, error) {
 // ParseSettings decodes settings from TOML; see LoadSettings.
 func ParseSettings(data string) (Settings, error) {
 	s := Defaults()
+	var errs []error
 	meta, err := toml.Decode(data, &s)
 	if err != nil {
-		return Defaults(), fmt.Errorf("%s: %w", SettingsFile, err)
+		// A syntax error, or a value of the wrong type. For the latter, drop
+		// the bad values and decode the rest.
+		var all map[string]any
+		if _, syntax := toml.Decode(data, &all); syntax != nil {
+			return Defaults(), fmt.Errorf("%s: %w", SettingsFile, syntax)
+		}
+		errs = dropWrongTypes(all, nil)
+		s = Defaults()
+		if meta, err = decodeMap(all, &s); err != nil {
+			return Defaults(), fmt.Errorf("%s: %w", SettingsFile, err)
+		}
 	}
 
-	var errs []error
 	for _, key := range meta.Undecoded() {
 		errs = append(errs, fmt.Errorf("unknown setting %q", key.String()))
 	}
@@ -262,6 +274,64 @@ func ParseSettings(data string) (Settings, error) {
 		return s, fmt.Errorf("%s: %w", SettingsFile, errors.Join(errs...))
 	}
 	return s, nil
+}
+
+// decodeMap decodes m, a decoded TOML file or part of one, into s.
+func decodeMap(m map[string]any, s *Settings) (toml.MetaData, error) {
+	var b strings.Builder
+	if err := toml.NewEncoder(&b).Encode(m); err != nil {
+		return toml.MetaData{}, err
+	}
+	return toml.Decode(b.String(), s)
+}
+
+// wantType finds the expected type in the toml package's error message.
+var wantType = regexp.MustCompile(`destination has type (\S+)`)
+
+// dropWrongTypes deletes the values in m, the table at path, that don't have
+// the type Settings needs, and returns an error for each.
+func dropWrongTypes(m map[string]any, path []string) []error {
+	// check decodes v on its own, inside the tables it belongs to.
+	check := func(key string, v any) error {
+		doc := map[string]any{key: v}
+		for i := len(path) - 1; i >= 0; i-- {
+			doc = map[string]any{path[i]: doc}
+		}
+		s := Defaults()
+		_, err := decodeMap(doc, &s)
+		return err
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var errs []error
+	for _, k := range keys {
+		err := check(k, m[k])
+		if err == nil {
+			continue
+		}
+		at := append(slices.Clone(path), k)
+		if t, ok := m[k].(map[string]any); ok && check(k, map[string]any{}) == nil {
+			errs = append(errs, dropWrongTypes(t, at)...) // a table is right; something in it isn't
+			continue
+		}
+		want := "wrong type"
+		if match := wantType.FindStringSubmatch(err.Error()); match != nil {
+			want = "want a value of type " + match[1]
+		}
+		if check(k, map[string]any{}) == nil {
+			want = "want a table"
+		}
+		val := fmt.Sprint(m[k])
+		if str, ok := m[k].(string); ok {
+			val = strconv.Quote(str)
+		}
+		errs = append(errs, fmt.Errorf("%s = %s: %s", strings.Join(at, "."), val, want))
+		delete(m, k)
+	}
+	return errs
 }
 
 // validate resets each invalid setting to its default and reports it.

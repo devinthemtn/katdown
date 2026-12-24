@@ -2,8 +2,10 @@
 package editor
 
 import (
+	"errors"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"strings"
 )
 
@@ -42,14 +44,63 @@ func Command(setting, path string, env Env) (*exec.Cmd, error) {
 	return exec.Command("sh", "-c", `notepad.exe "$(wslpath -w "$1")"`, "katdown", path), nil
 }
 
+// plainName matches a command name that means the same to the shell as it does
+// to LookPath.
+var plainName = regexp.MustCompile(`^[\w./+-]+$`)
+
+// splitQuoted splits a Windows command line at spaces outside double quotes,
+// and removes the quotes. Backslashes are ordinary characters, as in paths.
+func splitQuoted(cmd string) ([]string, error) {
+	var args []string
+	var arg strings.Builder
+	inArg, quoted := false, false
+	for _, r := range cmd {
+		switch {
+		case r == '"':
+			quoted = !quoted
+			inArg = true
+		case !quoted && (r == ' ' || r == '\t'):
+			if inArg {
+				args = append(args, arg.String())
+				arg.Reset()
+				inArg = false
+			}
+		default:
+			arg.WriteRune(r)
+			inArg = true
+		}
+	}
+	if quoted {
+		return nil, errors.New("a quote is never closed")
+	}
+	if inArg {
+		args = append(args, arg.String())
+	}
+	return args, nil
+}
+
 // userCommand runs a command line such as "code --wait" with path appended.
 func userCommand(cmd, path string, env Env) (*exec.Cmd, error) {
-	fields := strings.Fields(cmd)
-	if _, err := env.LookPath(fields[0]); err != nil {
-		return nil, fmt.Errorf("editor %q not found", fields[0])
-	}
 	if env.GOOS == "windows" {
-		return exec.Command(fields[0], append(fields[1:], path)...), nil
+		// A bare path with spaces needs no quotes if it is all there is.
+		args := []string{cmd}
+		if _, err := env.LookPath(cmd); err != nil {
+			if args, err = splitQuoted(cmd); err != nil {
+				return nil, fmt.Errorf("editor command %s: %w", cmd, err)
+			}
+			if _, err := env.LookPath(args[0]); err != nil {
+				return nil, fmt.Errorf("editor %q not found", args[0])
+			}
+		}
+		return exec.Command(args[0], append(args[1:], path)...), nil
+	}
+	// A plain name can be looked up for a clear error. Anything the shell has
+	// to interpret (quotes, ~/, VAR=value) is left to it; it exits with an
+	// error if there is no such command.
+	if name := strings.Fields(cmd)[0]; plainName.MatchString(name) {
+		if _, err := env.LookPath(name); err != nil {
+			return nil, fmt.Errorf("editor %q not found", name)
+		}
 	}
 	// Through the shell, as git runs $VISUAL, so the user's quoting is kept.
 	return exec.Command("sh", "-c", cmd+` "$1"`, "katdown", path), nil

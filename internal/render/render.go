@@ -51,6 +51,8 @@ func newPolicy() *bluemonday.Policy {
 	p.AllowURLSchemes("file")
 	// chroma, mermaid, math, highlight and footnote classes; heading IDs.
 	p.AllowAttrs("class", "id").Globally()
+	// <a name="…">, the old way to make a link target.
+	p.AllowAttrs("name").OnElements("a")
 	// GFM task lists.
 	p.AllowAttrs("type", "checked", "disabled").OnElements("input")
 	p.AllowElements("details", "summary", "kbd", "sub", "sup", "mark", "abbr")

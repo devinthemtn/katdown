@@ -212,6 +212,9 @@ func (a *App) GetDocument() Document {
 		doc.Error = err.Error()
 		return doc
 	}
+	// Some Windows editors start UTF-8 files with a byte order mark, which
+	// would hide a heading or front matter on the first line.
+	src = bytes.TrimPrefix(src, []byte("\xef\xbb\xbf"))
 	if svx.IsSvx(p) {
 		src = svx.Prepare(src, p)
 	}
@@ -240,27 +243,35 @@ func (a *App) OpenFile() {
 }
 
 // ResolveRelative returns the file a link such as "other.md#intro" points to,
-// relative to the current file's directory (a leading ~/ is the home folder,
-// for :e). The fragment is dropped; the frontend scrolls to it once the file
-// is shown.
+// relative to the current file's directory. The fragment is dropped; the
+// frontend scrolls to it once the file is shown. For a path that isn't a URL,
+// see ResolvePath.
 func (a *App) ResolveRelative(href string) (string, error) {
-	cur := a.currentPath()
-	if cur == "" {
-		return "", fmt.Errorf("no file open")
-	}
 	target, err := url.PathUnescape(strings.SplitN(href, "#", 2)[0])
 	if err != nil {
 		return "", err
 	}
+	return a.ResolvePath(target)
+}
+
+// ResolvePath returns the absolute path of the existing file p, as typed in :e
+// or listed by RecentFiles: relative to the current file's directory, with a
+// leading ~/ for the home folder. Unlike in a link, # and % are ordinary
+// characters.
+func (a *App) ResolvePath(p string) (string, error) {
+	cur := a.currentPath()
+	if cur == "" {
+		return "", fmt.Errorf("no file open")
+	}
 	home, _ := os.UserHomeDir()
-	target = resolveLocal(filepath.Dir(cur), target, home)
+	target := resolveLocal(filepath.Dir(cur), p, home)
 	if _, err := os.Stat(target); err != nil {
 		return "", err
 	}
 	return target, nil
 }
 
-// resolveLocal turns target, a path from the document, into an absolute
+// resolveLocal turns target, a path from the document or :e, into an absolute
 // path: a leading ~/ is home, and a relative path is relative to dir.
 func resolveLocal(dir, target, home string) string {
 	if rest, ok := strings.CutPrefix(target, "~/"); ok && home != "" {
@@ -272,10 +283,22 @@ func resolveLocal(dir, target, home string) string {
 	return filepath.Join(dir, filepath.FromSlash(target))
 }
 
+// checkFile returns an error unless p exists and isn't a folder.
+func checkFile(p string) error {
+	fi, err := os.Stat(p)
+	if err != nil {
+		return err
+	}
+	if fi.IsDir() {
+		return fmt.Errorf("%s is a folder", p)
+	}
+	return nil
+}
+
 // OpenPath displays the file at p, an absolute path such as one returned by
-// ResolveRelative or an earlier Document.Path.
+// ResolvePath, ResolveRelative or an earlier Document.Path.
 func (a *App) OpenPath(p string) error {
-	if _, err := os.Stat(p); err != nil {
+	if err := checkFile(p); err != nil {
 		return err
 	}
 	a.setFile(p)
@@ -458,9 +481,22 @@ func editPath(p string) error {
 	if err != nil {
 		return err
 	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Start(); err != nil {
+	return startEditor(cmd, editorGrace)
+}
+
+// startEditor starts cmd and waits up to grace to see whether it fails.
+func startEditor(cmd *exec.Cmd, grace time.Duration) error {
+	// Errors go to a file, not a pipe: a pipe would break when katdown quits,
+	// and the editor could be killed (SIGPIPE) the next time it prints one.
+	stderr, err := os.CreateTemp("", "katdown-editor-*.log")
+	if err != nil {
+		return err
+	}
+	cmd.Stderr = stderr
+	err = cmd.Start()
+	stderr.Close() // the editor has its own handle
+	if err != nil {
+		os.Remove(stderr.Name())
 		return err
 	}
 	// An editor that can't run (say, a terminal editor with no terminal)
@@ -469,13 +505,23 @@ func editPath(p string) error {
 	go func() { done <- cmd.Wait() }()
 	select {
 	case err := <-done:
+		msg, _ := os.ReadFile(stderr.Name())
+		os.Remove(stderr.Name())
 		if err != nil {
-			if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			if msg := strings.TrimSpace(string(msg)); msg != "" {
 				return fmt.Errorf("%v: %s", err, msg)
 			}
 			return err
 		}
-	case <-time.After(editorGrace):
+	case <-time.After(grace):
+		// Deleting an open file works on Unix; on Windows it has to wait for
+		// the editor to exit.
+		if os.Remove(stderr.Name()) != nil {
+			go func() {
+				<-done
+				os.Remove(stderr.Name())
+			}()
+		}
 	}
 	return nil
 }

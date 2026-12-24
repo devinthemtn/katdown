@@ -84,6 +84,44 @@ light = "monokai"
 	}
 }
 
+func TestParseSettingsWrongTypes(t *testing.T) {
+	s, err := ParseSettings(`
+theme = "light"
+bogus = 1
+toc = "sidebar"
+[font]
+body = "Georgia"
+size = "18"
+[window]
+width = 800.5
+height = 700
+[highlight]
+patterns = ["TODO"]
+[callouts.recipe]
+color = "orange"
+icon = 3
+[code]
+light = ["github"]
+`)
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	for _, want := range []string{"bogus", `toc = "sidebar": want a table`, `font.size = "18"`, "window.width = 800.5", "callouts.recipe.icon", "code.light"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error does not mention %q: %v", want, err)
+		}
+	}
+	want := Defaults()
+	want.Theme = "light"
+	want.Font.Body = "Georgia"
+	want.Window.Height = 700
+	want.Highlight.Patterns = []string{"TODO"}
+	want.Callouts = map[string]CalloutSettings{"recipe": {Color: "orange"}}
+	if !reflect.DeepEqual(s, want) {
+		t.Errorf("ParseSettings() = %+v; want %+v", s, want)
+	}
+}
+
 func TestParseSettingsSyntaxError(t *testing.T) {
 	s, err := ParseSettings("theme = \"light\"\n[font\n")
 	if err == nil || !strings.Contains(err.Error(), SettingsFile) {

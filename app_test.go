@@ -6,10 +6,13 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestListFiles(t *testing.T) {
@@ -120,6 +123,95 @@ func TestResolveRelative(t *testing.T) {
 			t.Errorf("ResolveRelative(%q) = %q, want an error", href, got)
 		}
 	}
+}
+
+func TestResolvePath(t *testing.T) {
+	dir := t.TempDir()
+	home := filepath.Join(dir, "home")
+	writeFiles(t, dir, map[string]string{"doc.md": "", "C#/notes.md": "", "100%.md": "", "a%20b.md": "", "home/h.md": ""})
+	t.Setenv("HOME", home)
+	a := NewApp(filepath.Join(dir, "doc.md"), false, false)
+	for typed, want := range map[string]string{
+		"C#/notes.md":                     "C#/notes.md",
+		"100%.md":                         "100%.md",
+		"a%20b.md":                        "a%20b.md",
+		"~/h.md":                          "home/h.md",
+		filepath.Join(dir, "C#/notes.md"): "C#/notes.md",
+	} {
+		got, err := a.ResolvePath(typed)
+		if want := filepath.Join(dir, filepath.FromSlash(want)); err != nil || got != want {
+			t.Errorf("ResolvePath(%q) = %q, %v; want %q", typed, got, err, want)
+		}
+	}
+	if _, err := a.ResolvePath("missing.md"); err == nil {
+		t.Error("missing file: want an error")
+	}
+}
+
+func TestOpenPathRejectsFolders(t *testing.T) {
+	dir := t.TempDir()
+	doc := filepath.Join(dir, "doc.md")
+	writeFiles(t, dir, map[string]string{"doc.md": ""})
+	a := NewApp(doc, false, false)
+	if err := a.OpenPath(dir); err == nil || !strings.Contains(err.Error(), "is a folder") {
+		t.Errorf("OpenPath(folder) = %v, want an error saying it is a folder", err)
+	}
+	if err := a.OpenPath(filepath.Join(dir, "gone.md")); err == nil {
+		t.Error("OpenPath(missing file): want an error")
+	}
+	if a.currentPath() != doc {
+		t.Errorf("the open file changed to %s", a.currentPath())
+	}
+	if err := checkFile(doc); err != nil {
+		t.Errorf("checkFile(file) = %v", err)
+	}
+}
+
+func TestGetDocumentByteOrderMark(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"h.md": "\ufeff# Title\n",
+		"f.md": "\ufeff---\r\ntitle: x\r\n---\r\ntext\r\n",
+	})
+	for name, want := range map[string]string{"h.md": "Title</h1>", "f.md": "katdown-frontmatter"} {
+		if d := NewApp(filepath.Join(dir, name), false, false).GetDocument(); !strings.Contains(d.HTML, want) {
+			t.Errorf("%s: want %q in %s", name, want, d.HTML)
+		}
+	}
+}
+
+func TestStartEditorReportsFailure(t *testing.T) {
+	err := startEditor(exec.Command("sh", "-c", "echo no display >&2; exit 3"), 10*time.Second)
+	if err == nil || !strings.Contains(err.Error(), "no display") {
+		t.Errorf("got %v, want the editor's own message", err)
+	}
+}
+
+// The editor must outlive katdown even if it writes to stderr afterwards, so
+// this runs startEditor in a process (this test again) that exits first.
+func TestEditorSurvivesQuit(t *testing.T) {
+	const env = "KATDOWN_TEST_EDITOR_MARKER"
+	if marker := os.Getenv(env); marker != "" {
+		cmd := exec.Command("sh", "-c", `sleep 0.5; echo warning >&2; echo saved > "$1"`, "sh", marker)
+		if err := startEditor(cmd, 10*time.Millisecond); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	marker := filepath.Join(t.TempDir(), "marker")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestEditorSurvivesQuit$")
+	cmd.Env = append(os.Environ(), env+"="+marker)
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+	for range 50 {
+		if data, _ := os.ReadFile(marker); len(data) > 0 {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Error("the editor died when it wrote to stderr after katdown quit")
 }
 
 func TestGetDocument(t *testing.T) {
@@ -395,5 +487,27 @@ func TestTitle(t *testing.T) {
 		if got := NewApp("", false, c.scripts).title(c.name); got != c.want {
 			t.Errorf("title(%q) scripts=%v = %q, want %q", c.name, c.scripts, got, c.want)
 		}
+	}
+}
+
+// An image imported in an .svx file must survive sanitizing and lead back to
+// the file, whatever its folder is called.
+func TestSvxImageInOddFolder(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	dir := filepath.Join(t.TempDir(), "my project #1 100%")
+	writeFiles(t, dir, map[string]string{
+		"pic.svg": "<svg/>",
+		"doc.svx": "<script>\nimport pic from './pic.svg';\n</script>\n\n<img src={pic} alt=\"p\" />\n",
+	})
+	html := NewApp(filepath.Join(dir, "doc.svx"), false, false).GetDocument().HTML
+	m := regexp.MustCompile(`src="([^"]*)"`).FindStringSubmatch(html)
+	if m == nil {
+		t.Fatalf("no image in %s", html)
+	}
+	if got, ok := mediaPath(m[1], "/", ""); !ok || got != filepath.Join(dir, "pic.svg") {
+		t.Errorf("src %s leads to %q, %v", m[1], got, ok)
+	}
+	if got, ok := mediaPath("file:///C:/Users/a%20b/p.svg", "/", ""); !ok || !strings.HasSuffix(filepath.ToSlash(got), "C:/Users/a b/p.svg") {
+		t.Errorf("Windows file URL leads to %q, %v", got, ok)
 	}
 }
