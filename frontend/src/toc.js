@@ -4,27 +4,16 @@
 // "sidebar" it is a panel on the left that stays visible: it has the keyboard
 // while `focused`, gives it back after a jump, and marks the current section.
 
+import {addDialog, el} from './dom';
+
 const content = document.getElementById('content');
 const SELECTOR = 'h1[id], h2[id], h3[id], h4[id]';
 const GG_TIMEOUT = 500;
 
-const overlay = document.createElement('div');
-overlay.id = 'katdown-toc';
-overlay.hidden = true;
-overlay.setAttribute('role', 'dialog');
-overlay.setAttribute('aria-label', 'Table of contents');
-
-const panel = document.createElement('div');
-panel.className = 'panel';
-const title = document.createElement('h2');
-title.textContent = 'Contents';
-const list = document.createElement('ol');
-const hint = document.createElement('p');
-hint.className = 'hint';
-panel.append(title, list, hint);
-overlay.append(panel);
-overlay.addEventListener('mousedown', (e) => mode === 'overlay' && e.target === overlay && close());
-document.body.append(overlay);
+const {overlay, panel} = addDialog('katdown-toc', 'Table of contents', () => mode === 'overlay' && close());
+const list = el('ol');
+const hint = el('p', 'hint');
+panel.append(el('h2', '', 'Contents'), list, hint);
 
 const HINTS = {
     overlay: 'j/k to move, Enter to jump, t or Esc to close',
@@ -102,16 +91,9 @@ function build() {
     selected = -1;
     current = -1;
     list.replaceChildren();
-    if (headings.length === 0) {
-        const li = document.createElement('li');
-        li.className = 'empty';
-        li.textContent = 'No headings';
-        list.append(li);
-    }
+    if (headings.length === 0) list.append(el('li', 'empty', 'No headings'));
     headings.forEach((h, i) => {
-        const li = document.createElement('li');
-        li.className = `level-${h.tagName[1]}`;
-        li.textContent = headingText(h);
+        const li = el('li', `level-${h.tagName[1]}`, headingText(h));
         li.addEventListener('click', () => go(i));
         list.append(li);
     });

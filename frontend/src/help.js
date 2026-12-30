@@ -1,6 +1,7 @@
 // The `?` key overlay listing katdown's keys, one card per group.
 
 import {Version} from '../bindings/katdown/app';
+import {addDialog, button, el} from './dom';
 import * as update from './update';
 
 const KEYS = [
@@ -46,31 +47,15 @@ const KEYS = [
     ]],
 ];
 
-const el = (tag, className, text) => {
-    const e = document.createElement(tag);
-    if (className) e.className = className;
-    if (text) e.textContent = text;
-    return e;
-};
-
-const overlay = el('div');
-overlay.id = 'katdown-help';
-overlay.hidden = true;
-overlay.setAttribute('role', 'dialog');
-overlay.setAttribute('aria-label', 'Keyboard shortcuts');
-
-const panel = el('div', 'panel');
+const {overlay, panel} = addDialog('katdown-help', 'Keyboard shortcuts', () => close());
 const header = el('div', 'header');
 const version = el('span', 'version');
 const versionText = el('span');
 Version().then((v) => { versionText.textContent = `katdown ${v}`; }).catch(() => {});
-const updateButton = el('button', '', 'Check for updates');
-updateButton.type = 'button';
-updateButton.addEventListener('click', () => {
+version.append(versionText, button('Check for updates', () => {
     close();
     update.open();
-});
-version.append(versionText, updateButton);
+}));
 header.append(el('h2', '', 'Keys'), version);
 panel.append(header);
 
@@ -93,11 +78,6 @@ for (const [name, rows] of KEYS) {
 }
 panel.append(groups, el('p', 'hint', 'Press ? or Esc to close'));
 
-overlay.append(panel);
-overlay.addEventListener('mousedown', (e) => e.target === overlay && close());
-document.body.append(overlay);
-
 export const isOpen = () => !overlay.hidden;
 export const open = () => { overlay.hidden = false; };
 export const close = () => { overlay.hidden = true; };
-export const toggle = () => { overlay.hidden = !overlay.hidden; };

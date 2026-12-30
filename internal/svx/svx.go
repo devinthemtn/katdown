@@ -30,6 +30,23 @@ var (
 	attrExpr = regexp.MustCompile(`(\s[\w:-]+)=\{\s*([A-Za-z_$][\w$]*)\s*\}`)
 )
 
+// fenceTracker follows fenced code blocks from line to line.
+type fenceTracker struct{ open string } // the fence that opened the block, or ""
+
+// inCode reports whether line, the next one, is a fence or inside a block.
+func (f *fenceTracker) inCode(line string) bool {
+	m := fence.FindStringSubmatch(line)
+	switch {
+	case f.open == "" && m != nil:
+		f.open = m[1]
+	case f.open == "":
+		return false
+	case m != nil && m[1][0] == f.open[0] && len(m[1]) >= len(f.open):
+		f.open = ""
+	}
+	return true
+}
+
 // Prepare returns src, the contents of the .svx file at docPath, with its
 // <script> blocks removed and imported files substituted into attributes.
 // Text inside fenced code blocks is left alone.
@@ -41,31 +58,15 @@ func Prepare(src []byte, docPath string) []byte {
 	imports := map[string]string{}
 	var kept []string
 	inScript := false
-	var openFence string
+	var code fenceTracker
 	var script strings.Builder
 	for _, line := range lines {
-		switch {
-		case inScript:
+		if inScript || (!code.inCode(line) && scriptOpen.MatchString(line)) {
 			script.WriteString(line)
-			if scriptClose.MatchString(line) {
-				inScript = false
+			inScript = !scriptClose.MatchString(line)
+			if !inScript {
 				collectImports(script.String(), dir, imports)
 				script.Reset()
-			}
-			continue
-		case openFence != "":
-			if m := fence.FindStringSubmatch(line); m != nil && m[1][0] == openFence[0] && len(m[1]) >= len(openFence) {
-				openFence = ""
-			}
-		case fence.MatchString(line):
-			openFence = fence.FindStringSubmatch(line)[1]
-		case scriptOpen.MatchString(line):
-			script.WriteString(line)
-			if scriptClose.MatchString(line) {
-				collectImports(script.String(), dir, imports)
-				script.Reset()
-			} else {
-				inScript = true
 			}
 			continue
 		}
@@ -76,16 +77,9 @@ func Prepare(src []byte, docPath string) []byte {
 	}
 
 	// Second pass: put the imported paths into attributes outside code.
-	openFence = ""
+	code = fenceTracker{}
 	for i, line := range kept {
-		if openFence != "" {
-			if m := fence.FindStringSubmatch(line); m != nil && m[1][0] == openFence[0] && len(m[1]) >= len(openFence) {
-				openFence = ""
-			}
-			continue
-		}
-		if m := fence.FindStringSubmatch(line); m != nil {
-			openFence = m[1]
+		if code.inCode(line) {
 			continue
 		}
 		kept[i] = attrExpr.ReplaceAllStringFunc(line, func(s string) string {

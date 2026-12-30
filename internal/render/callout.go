@@ -1,6 +1,7 @@
 package render
 
 import (
+	"maps"
 	"regexp"
 	"strings"
 
@@ -145,10 +146,7 @@ func (callout) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 // CalloutTypes merges config's icons and titles over the built-in types.
 // Empty fields keep the built-in values.
 func CalloutTypes(custom map[string]Callout) map[string]Callout {
-	all := make(map[string]Callout, len(BuiltinCallouts)+len(custom))
-	for k, v := range BuiltinCallouts {
-		all[k] = v
-	}
+	all := maps.Clone(BuiltinCallouts)
 	for k, v := range custom {
 		b := all[k]
 		if v.Icon != "" {

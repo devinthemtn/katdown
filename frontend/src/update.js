@@ -3,27 +3,16 @@
 
 import {CancelUpdate, CheckUpdate, InstallUpdate, OpenExternal} from '../bindings/katdown/app';
 import {Events} from '@wailsio/runtime';
+import {addDialog, button, el} from './dom';
 
-const overlay = document.createElement('div');
-overlay.id = 'katdown-update';
-overlay.hidden = true;
+const {overlay, panel} = addDialog('katdown-update', 'Update', () => close());
 overlay.tabIndex = -1;
-overlay.setAttribute('role', 'dialog');
-overlay.setAttribute('aria-label', 'Update');
-
-const panel = document.createElement('div');
-panel.className = 'panel';
-const title = document.createElement('h2');
-const text = document.createElement('p');
-text.className = 'text';
-const notes = document.createElement('div');
-notes.className = 'notes';
-const bar = document.createElement('progress');
-const buttons = document.createElement('div');
-buttons.className = 'buttons';
+const title = el('h2');
+const text = el('p', 'text');
+const notes = el('div', 'notes');
+const bar = el('progress');
+const buttons = el('div', 'buttons');
 panel.append(title, text, notes, bar, buttons);
-overlay.append(panel);
-document.body.append(overlay);
 
 // checking, idle (nothing running), downloading, or restarting.
 let state = 'idle';
@@ -41,13 +30,7 @@ function show(heading, body, actions = [], {notesHTML = '', progress = false} = 
     notes.hidden = !notesHTML;
     bar.hidden = !progress;
     bar.removeAttribute('value');
-    buttons.replaceChildren(...actions.map(([label, run]) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = label;
-        b.addEventListener('click', run);
-        return b;
-    }));
+    buttons.replaceChildren(...actions.map(([label, run]) => button(label, run)));
     (buttons.firstChild ?? overlay).focus({preventScroll: true});
 }
 
@@ -138,7 +121,6 @@ export function onKey(e) {
     e.preventDefault();
 }
 
-overlay.addEventListener('mousedown', (e) => e.target === overlay && close());
 // Links in the notes go to the browser; followed here they'd replace the page.
 for (const type of ['click', 'auxclick']) {
     notes.addEventListener(type, (e) => {

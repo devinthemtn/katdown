@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 
 	"github.com/BurntSushi/toml"
+
+	"katdown/internal/atomicfile"
 )
 
 var (
@@ -254,35 +255,5 @@ func UpdateSettings() (path string, added []string, created bool, err error) {
 	if err != nil || len(added) == 0 {
 		return path, nil, false, err
 	}
-	return path, added, false, replaceFile(path, out)
-}
-
-// replaceFile writes data to path through a temporary file, so a failed
-// write leaves the old file intact. The file keeps its permissions, and a
-// symlink stays one: the file it points to is replaced.
-func replaceFile(path, data string) error {
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		path = real
-	}
-	mode := fs.FileMode(0o644)
-	if fi, err := os.Stat(path); err == nil {
-		mode = fi.Mode().Perm()
-	}
-	f, err := os.CreateTemp(filepath.Dir(path), SettingsFile+".*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	if _, err := f.WriteString(data); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Chmod(mode); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), path)
+	return path, added, false, atomicfile.Write(path, []byte(out))
 }

@@ -431,17 +431,10 @@ const maxCompletions = 100
 
 func listFiles(prefix, dir, home string) ([]string, error) {
 	typedDir, base := path.Split(filepath.ToSlash(prefix))
-	target := filepath.FromSlash(typedDir)
-	switch {
-	case typedDir == "~/" || strings.HasPrefix(typedDir, "~/"):
-		if home == "" {
-			return nil, fmt.Errorf("no home folder")
-		}
-		target = filepath.Join(home, filepath.FromSlash(typedDir[2:]))
-	case filepath.IsAbs(target):
-	default:
-		target = filepath.Join(dir, target)
+	if home == "" && strings.HasPrefix(typedDir, "~/") {
+		return nil, fmt.Errorf("no home folder")
 	}
+	target := resolveLocal(dir, typedDir, home)
 	entries, err := os.ReadDir(target)
 	if err != nil {
 		return nil, err

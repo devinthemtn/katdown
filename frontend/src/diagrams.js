@@ -2,6 +2,7 @@
 // when a document actually contains a diagram. Its colors come from the
 // stylesheet's CSS variables so diagrams match the page (and user CSS).
 
+import {button, el} from './dom';
 import * as viewer from './viewer';
 
 const content = document.getElementById('content');
@@ -70,9 +71,7 @@ function themeFromCSS() {
 
 // Icon only: text would turn up in / searches.
 function expandButton() {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'katdown-expand';
+    const b = button('', (e) => viewer.open(e.currentTarget.closest('pre.mermaid')), 'katdown-expand');
     b.title = 'Enlarge (or double-click the diagram)';
     b.setAttribute('aria-label', 'Enlarge diagram');
     b.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"'
@@ -80,10 +79,6 @@ function expandButton() {
     return b;
 }
 
-content.addEventListener('click', (e) => {
-    const b = e.target.closest('.katdown-expand');
-    if (b) viewer.open(b.closest('pre.mermaid'));
-});
 content.addEventListener('dblclick', (e) => {
     const pre = e.target.closest('pre.mermaid');
     if (!pre) return;
@@ -115,9 +110,7 @@ export async function renderDiagrams(root) {
         } catch (err) {
             pre.textContent = pre.dataset.src;
             pre.dataset.error = '';
-            const note = document.createElement('p');
-            note.className = 'mermaid-error';
-            note.textContent = `Mermaid: ${err?.message ?? err}`;
+            const note = el('p', 'mermaid-error', `Mermaid: ${err?.message ?? err}`);
             pre.after(note);
         }
     }

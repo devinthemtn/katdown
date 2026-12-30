@@ -1,13 +1,15 @@
 package main
 
 import (
-	"embed"
+	"archive/zip"
+	_ "embed"
 	"flag"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -16,8 +18,10 @@ import (
 	"katdown/internal/config"
 )
 
-//go:embed all:frontend/dist
-var assets embed.FS
+// assets is the built frontend, zipped by build/pack.
+//
+//go:embed frontend/dist.zip
+var assets string
 
 //go:embed build/appicon.png
 var icon []byte
@@ -55,8 +59,7 @@ func main() {
 
 	if *checkUpdate {
 		if err := printUpdateCheck(); err != nil {
-			fmt.Fprintln(os.Stderr, "katdown:", err)
-			os.Exit(1)
+			fatal(err)
 		}
 		return
 	}
@@ -89,8 +92,7 @@ func main() {
 			path = abs
 		case restarted: // the file is gone since; ask for another
 		default:
-			fmt.Fprintln(os.Stderr, "katdown:", err)
-			os.Exit(1)
+			fatal(err)
 		}
 	}
 
@@ -107,13 +109,17 @@ func main() {
 		bg = application.NewRGB(251, 251, 250)
 	}
 
+	frontend, err := zip.NewReader(strings.NewReader(assets), int64(len(assets)))
+	if err != nil {
+		fatal(err)
+	}
 	app := NewApp(path, *rawHTML, *scripts)
 	app.wails = application.New(application.Options{
 		Name:     "katdown",
 		Icon:     icon,
 		Services: []application.Service{application.NewService(app)},
 		Assets: application.AssetOptions{
-			Handler: withFallback(application.AssetFileServerFS(assets), http.HandlerFunc(app.localFiles)),
+			Handler: withFallback(application.AssetFileServerFS(frontend), http.HandlerFunc(app.localFiles)),
 		},
 		Linux: application.LinuxOptions{
 			ProgramName: "katdown",
@@ -133,17 +139,21 @@ func main() {
 	})
 	app.watchNavigation()
 	if err := app.wails.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "Error:", err)
-		os.Exit(1)
+		fatal(err)
 	}
+}
+
+// fatal reports err on stderr and exits.
+func fatal(err error) {
+	fmt.Fprintln(os.Stderr, "katdown:", err)
+	os.Exit(1)
 }
 
 // writeConfigFile runs one of the config.Make* functions and reports the result.
 func writeConfigFile(write func() (string, bool, error)) {
 	path, created, err := write()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "katdown:", err)
-		os.Exit(1)
+		fatal(err)
 	}
 	if created {
 		fmt.Println("Wrote", path)
@@ -157,8 +167,7 @@ func updateConfigFile() {
 	path, added, created, err := config.UpdateSettings()
 	switch {
 	case err != nil:
-		fmt.Fprintln(os.Stderr, "katdown:", err)
-		os.Exit(1)
+		fatal(err)
 	case created:
 		fmt.Println("Wrote", path)
 	case len(added) == 0:

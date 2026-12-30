@@ -5,6 +5,7 @@ import './app.css';
 import {EditConfig, EditFile, GetDocument, OpenExternal, OpenFile, OpenPath, ResolvePath, ResolveRelative, SetHome} from '../bindings/katdown/app';
 import {Events} from '@wailsio/runtime';
 import {redrawDiagrams, renderDiagrams} from './diagrams';
+import {el} from './dom';
 import * as command from './command';
 import {getZoom, initKeys, setZoom} from './keys';
 import {renderMath} from './math';
@@ -70,12 +71,7 @@ function applyTheme(doc) {
     codeStyle.textContent = dark ? doc.codeCss.dark : doc.codeCss.light;
 }
 
-function errorBanner(text) {
-    const p = document.createElement('p');
-    p.className = 'katdown-error';
-    p.textContent = text;
-    return p;
-}
+const errorBanner = (text) => el('p', 'katdown-error', text);
 
 function showError(text) {
     content.prepend(errorBanner(text));

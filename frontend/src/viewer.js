@@ -1,6 +1,8 @@
 // Full-window viewer for a Mermaid diagram, with zoom and pan. The page shrinks
 // wide diagrams to the text column; this shows a copy as large as the window.
 
+import {addOverlay, button, el} from './dom';
+
 const MAX_SCALE = 8;
 const MAX_FIT = 3; // small diagrams are enlarged at most this much to fit
 const FIT_MARGIN = 56; // px around a fitted diagram, clear of the buttons
@@ -44,41 +46,26 @@ export function zoomView(view, factor, px, py, size, stage) {
 
 const content = document.getElementById('content');
 
-const overlay = document.createElement('div');
-overlay.id = 'katdown-viewer';
-overlay.hidden = true;
+const overlay = addOverlay('katdown-viewer', 'Diagram');
 overlay.tabIndex = -1;
-overlay.setAttribute('role', 'dialog');
 overlay.setAttribute('aria-modal', 'true');
-overlay.setAttribute('aria-label', 'Diagram');
+const stage = el('div', 'stage');
 
-const stage = document.createElement('div');
-stage.className = 'stage';
-
-function button(className, text, label, action) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = className;
-    b.textContent = text;
+function tool(className, text, label, action) {
+    const b = button(text, action, className);
     b.title = label;
     b.setAttribute('aria-label', label);
-    b.addEventListener('click', action);
     return b;
 }
 
-const toolbar = document.createElement('div');
-toolbar.className = 'toolbar';
-const hint = document.createElement('span');
-hint.className = 'hint';
-hint.textContent = 'Scroll to zoom, drag to move, Esc to go back';
+const toolbar = el('div', 'toolbar');
 toolbar.append(
-    button('zoom-out', '−', 'Zoom out (-)', () => zoomCenter(1 / STEP)),
-    button('fit', 'Fit', 'Fit to window (0)', () => fit()),
-    button('zoom-in', '+', 'Zoom in (+)', () => zoomCenter(STEP)),
-    hint,
+    tool('zoom-out', '−', 'Zoom out (-)', () => zoomCenter(1 / STEP)),
+    tool('fit', 'Fit', 'Fit to window (0)', () => fit()),
+    tool('zoom-in', '+', 'Zoom in (+)', () => zoomCenter(STEP)),
+    el('span', 'hint', 'Scroll to zoom, drag to move, Esc to go back'),
 );
-overlay.append(stage, button('back', '← Back', 'Back to the document (Esc)', () => close()), toolbar);
-document.body.append(overlay);
+overlay.append(stage, tool('back', '← Back', 'Back to the document (Esc)', () => close()), toolbar);
 
 let index = -1; // which of the document's diagrams is shown
 let svg = null;
@@ -102,6 +89,8 @@ function show(v, isFit = false) {
 const fit = () => show(fitView(size, stageSize()), true);
 const pan = (dx, dy) => show(clampView({...view, x: view.x + dx, y: view.y + dy}, size, stageSize()));
 const zoomAt = (factor, x, y) => show(zoomView(view, factor, x, y, size, stageSize()));
+// After the diagram or the window has changed.
+const refit = () => (fitted ? fit() : pan(0, 0));
 function zoomCenter(factor) {
     const s = stageSize();
     zoomAt(factor, s.w / 2, s.h / 2);
@@ -155,8 +144,7 @@ export function refresh(blocks) {
         return;
     }
     setDiagram(source);
-    if (fitted) fit();
-    else show(clampView(view, size, stageSize()));
+    refit();
 }
 
 const KEYS = {
@@ -220,8 +208,4 @@ for (const type of ['click', 'auxclick', 'dragstart']) {
     stage.addEventListener(type, (e) => e.preventDefault());
 }
 
-window.addEventListener('resize', () => {
-    if (!isOpen()) return;
-    if (fitted) fit();
-    else show(clampView(view, size, stageSize()));
-});
+window.addEventListener('resize', () => isOpen() && refit());

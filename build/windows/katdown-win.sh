@@ -34,4 +34,4 @@ if [[ -n $foreground ]]; then
 fi
 # Detached, so the shell isn't held while the window is open.
 nohup "$exe" "${args[@]}" >/dev/null 2>&1 &
-disown
+disown 2>/dev/null || true # it may have exited already

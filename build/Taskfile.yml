@@ -82,8 +82,11 @@ tasks:
     sources:
       - "**/*"
       - exclude: node_modules/**/*
+      - exclude: dist/**/*
+      - exclude: dist.zip
     generates:
       - dist/**/*
+      - dist.zip
     deps:
       - task: install:frontend:deps
       - task: generate:bindings

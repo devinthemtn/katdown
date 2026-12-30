@@ -13,7 +13,7 @@ import (
 // AppName is used for the config folder name.
 const AppName = "katdown"
 
-// StyleFile is the name of the user's custom stylesheet inside Dir().
+// StyleFile is the name of the user's custom stylesheet in the config folder.
 const StyleFile = "style.css"
 
 // DefaultCSS is the built-in stylesheet, written out by MakeStyle. Syntax
@@ -22,23 +22,21 @@ const StyleFile = "style.css"
 //go:embed default.css
 var DefaultCSS string
 
-// Dir returns the katdown config folder, e.g. ~/.config/katdown on Linux.
-func Dir() (string, error) {
+// configFile returns the path of the file called name in the katdown config
+// folder, e.g. ~/.config/katdown on Linux, whether or not it exists.
+func configFile(name string) (string, error) {
 	base, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, AppName), nil
+	return filepath.Join(base, AppName, name), nil
 }
 
+// SettingsPath returns the path of the settings file, whether or not it exists.
+func SettingsPath() (string, error) { return configFile(SettingsFile) }
+
 // CSSPath returns the path of the custom stylesheet, whether or not it exists.
-func CSSPath() (string, error) {
-	dir, err := Dir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, StyleFile), nil
-}
+func CSSPath() (string, error) { return configFile(StyleFile) }
 
 // LoadCSS returns the custom stylesheet if one exists, otherwise DefaultCSS.
 // A custom stylesheet replaces the default entirely.
@@ -57,22 +55,20 @@ func LoadCSS() (css string, custom bool) {
 // MakeSettings creates the config folder and writes DefaultSettingsFile to
 // config.toml. An existing config.toml is left untouched and created is false.
 func MakeSettings() (path string, created bool, err error) {
-	path, err = SettingsPath()
-	if err != nil {
-		return "", false, err
-	}
-	created, err = writeNew(path, DefaultSettingsFile)
-	return path, created, err
+	return makeFile(SettingsFile, DefaultSettingsFile)
 }
 
 // MakeStyle creates the config folder and writes DefaultCSS to style.css.
 // An existing style.css is left untouched and created is false.
 func MakeStyle() (path string, created bool, err error) {
-	path, err = CSSPath()
-	if err != nil {
+	return makeFile(StyleFile, DefaultCSS)
+}
+
+func makeFile(name, data string) (path string, created bool, err error) {
+	if path, err = configFile(name); err != nil {
 		return "", false, err
 	}
-	created, err = writeNew(path, DefaultCSS)
+	created, err = writeNew(path, data)
 	return path, created, err
 }
 

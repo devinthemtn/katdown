@@ -6,11 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -21,7 +20,7 @@ import (
 	"katdown/internal/render"
 )
 
-// SettingsFile is the name of the settings file inside Dir().
+// SettingsFile is the name of the settings file in the config folder.
 const SettingsFile = "config.toml"
 
 // DefaultSettingsFile is the commented settings file written by MakeSettings.
@@ -89,7 +88,7 @@ type HighlightGroup struct {
 const tagPattern = `\B@\w+(?:-\w+)*`
 
 // highlightColors are the built-in groups' colors per theme.
-var highlightColors = []struct{ name, dark, light string }{
+var highlightColors = []themeColor{
 	{"tags", "#7dcfff", "#0277bd"},
 }
 
@@ -129,12 +128,7 @@ func (h *HighlightSettings) UnmarshalTOML(data any) error {
 			bad(key, "want a string")
 		}
 	}
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
+	for _, k := range sortedKeys(m) {
 		v := m[k]
 		switch k {
 		case "patterns":
@@ -174,14 +168,8 @@ func (h *HighlightSettings) UnmarshalTOML(data any) error {
 	return nil
 }
 
-// groupNames returns the highlight group names in order.
-func (h HighlightSettings) groupNames() []string {
-	names := make([]string, 0, len(h.Groups))
-	for k := range h.Groups {
-		names = append(names, k)
-	}
-	sort.Strings(names)
-	return names
+func sortedKeys[V any](m map[string]V) []string {
+	return slices.Sorted(maps.Keys(m))
 }
 
 type FontSettings struct {
@@ -218,15 +206,6 @@ func Defaults() Settings {
 	s.Highlight.Groups = map[string]HighlightGroup{"tags": {Patterns: []string{tagPattern}}}
 	s.TOC.Style = "overlay"
 	return s
-}
-
-// SettingsPath returns the path of the settings file, whether or not it exists.
-func SettingsPath() (string, error) {
-	dir, err := Dir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, SettingsFile), nil
 }
 
 // LoadSettings reads config.toml. A missing file gives Defaults() and no
@@ -301,13 +280,8 @@ func dropWrongTypes(m map[string]any, path []string) []error {
 		_, err := decodeMap(doc, &s)
 		return err
 	}
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
 	var errs []error
-	for _, k := range keys {
+	for _, k := range sortedKeys(m) {
 		err := check(k, m[k])
 		if err == nil {
 			continue
@@ -342,44 +316,32 @@ func (s *Settings) validate() []error {
 		errs = append(errs, fmt.Errorf("%s = %v: %s", name, value, want))
 	}
 
-	switch s.Theme {
-	case "dark", "light", "system":
-	default:
-		bad("theme", fmt.Sprintf("%q", s.Theme), `want "dark", "light" or "system"`)
-		s.Theme = d.Theme
+	// str and num reset *v to def unless ok.
+	str := func(name string, v *string, def string, ok bool, want string) {
+		if !ok {
+			bad(name, strconv.Quote(*v), want)
+			*v = def
+		}
 	}
-	if s.Font.Body == "" || strings.ContainsAny(s.Font.Body, badFontChars) {
-		bad("font.body", fmt.Sprintf("%q", s.Font.Body), "not a usable font name")
-		s.Font.Body = d.Font.Body
+	num := func(name string, v *int, def, lo, hi int) {
+		if *v < lo || *v > hi {
+			bad(name, *v, fmt.Sprintf("want %d to %d", lo, hi))
+			*v = def
+		}
 	}
-	if s.Font.Mono == "" || strings.ContainsAny(s.Font.Mono, badFontChars) {
-		bad("font.mono", fmt.Sprintf("%q", s.Font.Mono), "not a usable font name")
-		s.Font.Mono = d.Font.Mono
-	}
-	if s.Font.Size < 8 || s.Font.Size > 40 {
-		bad("font.size", s.Font.Size, "want 8 to 40")
-		s.Font.Size = d.Font.Size
-	}
-	if !cssLength.MatchString(s.Layout.Width) {
-		bad("layout.width", fmt.Sprintf("%q", s.Layout.Width), `want a CSS length like "46rem" or "800px"`)
-		s.Layout.Width = d.Layout.Width
-	}
-	if _, ok := styles.Registry[s.Code.Dark]; !ok {
-		bad("code.dark", fmt.Sprintf("%q", s.Code.Dark), "unknown chroma style")
-		s.Code.Dark = d.Code.Dark
-	}
-	if _, ok := styles.Registry[s.Code.Light]; !ok {
-		bad("code.light", fmt.Sprintf("%q", s.Code.Light), "unknown chroma style")
-		s.Code.Light = d.Code.Light
-	}
-	if s.Window.Width < 300 || s.Window.Width > 10000 {
-		bad("window.width", s.Window.Width, "want 300 to 10000")
-		s.Window.Width = d.Window.Width
-	}
-	if s.Window.Height < 200 || s.Window.Height > 10000 {
-		bad("window.height", s.Window.Height, "want 200 to 10000")
-		s.Window.Height = d.Window.Height
-	}
+	isFont := func(f string) bool { return f != "" && !strings.ContainsAny(f, badFontChars) }
+	isStyle := func(name string) bool { return styles.Registry[name] != nil }
+
+	str("theme", &s.Theme, d.Theme, slices.Contains([]string{"dark", "light", "system"}, s.Theme), `want "dark", "light" or "system"`)
+	str("font.body", &s.Font.Body, d.Font.Body, isFont(s.Font.Body), "not a usable font name")
+	str("font.mono", &s.Font.Mono, d.Font.Mono, isFont(s.Font.Mono), "not a usable font name")
+	num("font.size", &s.Font.Size, d.Font.Size, 8, 40)
+	str("layout.width", &s.Layout.Width, d.Layout.Width, cssLength.MatchString(s.Layout.Width), `want a CSS length like "46rem" or "800px"`)
+	str("code.dark", &s.Code.Dark, d.Code.Dark, isStyle(s.Code.Dark), "unknown chroma style")
+	str("code.light", &s.Code.Light, d.Code.Light, isStyle(s.Code.Light), "unknown chroma style")
+	num("window.width", &s.Window.Width, d.Window.Width, 300, 10000)
+	num("window.height", &s.Window.Height, d.Window.Height, 200, 10000)
+	str("toc.style", &s.TOC.Style, d.TOC.Style, s.TOC.Style == "overlay" || s.TOC.Style == "sidebar", `want "overlay" or "sidebar"`)
 	errs = append(errs, s.Highlight.errs...)
 	s.Highlight.errs = nil
 	validPatterns := func(key string, list []string) []string {
@@ -429,15 +391,6 @@ func (s *Settings) validate() []error {
 		}
 	}
 	s.Callouts = callouts
-	if len(callouts) == 0 {
-		s.Callouts = nil
-	}
-	switch s.TOC.Style {
-	case "overlay", "sidebar":
-	default:
-		bad("toc.style", fmt.Sprintf("%q", s.TOC.Style), `want "overlay" or "sidebar"`)
-		s.TOC.Style = d.TOC.Style
-	}
 	return errs
 }
 
@@ -458,7 +411,7 @@ func (s Settings) Highlights() []render.Highlight {
 	if res := compile(s.Highlight.Patterns); len(res) > 0 {
 		out = append(out, render.Highlight{Patterns: res})
 	}
-	for _, name := range s.Highlight.groupNames() {
+	for _, name := range sortedKeys(s.Highlight.Groups) {
 		if res := compile(s.Highlight.Groups[name].Patterns); len(res) > 0 {
 			out = append(out, render.Highlight{Name: name, Patterns: res})
 		}
@@ -471,17 +424,31 @@ func (s Settings) Highlights() []render.Highlight {
 // the stylesheet, so it works with a custom style.css too.
 func (s Settings) HighlightCSS() string {
 	var b strings.Builder
-	for _, c := range highlightColors {
-		fmt.Fprintf(&b, ":root .katdown-highlight-%s { --highlight: %s; }\n", c.name, c.dark)
-		fmt.Fprintf(&b, ":root[data-theme=\"light\"] .katdown-highlight-%s { --highlight: %s; }\n", c.name, c.light)
+	custom := map[string]string{}
+	for name, g := range s.Highlight.Groups {
+		custom[name] = g.Color
 	}
-	for _, name := range s.Highlight.groupNames() {
-		if c := s.Highlight.Groups[name].Color; c != "" {
+	colorRules(&b, "katdown-highlight-", "--highlight", highlightColors, custom)
+	return b.String()
+}
+
+// themeColor is the color of a built-in highlight group or callout type.
+type themeColor struct{ name, dark, light string }
+
+// colorRules writes rules that set the CSS variable on the class prefix+name:
+// the builtin colors per theme, then the custom ones, by name, that aren't
+// empty.
+func colorRules(b *strings.Builder, prefix, variable string, builtin []themeColor, custom map[string]string) {
+	for _, c := range builtin {
+		fmt.Fprintf(b, ":root .%s%s { %s: %s; }\n", prefix, c.name, variable, c.dark)
+		fmt.Fprintf(b, ":root[data-theme=\"light\"] .%s%s { %s: %s; }\n", prefix, c.name, variable, c.light)
+	}
+	for _, name := range sortedKeys(custom) {
+		if c := custom[name]; c != "" {
 			// Beats the built-in rules above in both themes.
-			fmt.Fprintf(&b, ":root[data-theme] .katdown-highlight-%s { --highlight: %s; }\n", name, c)
+			fmt.Fprintf(b, ":root[data-theme] .%s%s { %s: %s; }\n", prefix, name, variable, c)
 		}
 	}
-	return b.String()
 }
 
 // CSSVars returns a rule that sets the stylesheet variables these settings
@@ -507,7 +474,7 @@ func (s Settings) CalloutTypes() map[string]render.Callout {
 }
 
 // calloutColors are the built-in types' colors (GitHub's) per theme.
-var calloutColors = []struct{ name, dark, light string }{
+var calloutColors = []themeColor{
 	{"note", "#4493f8", "#0969da"},
 	{"tip", "#3fb950", "#1a7f37"},
 	{"important", "#ab7df8", "#8250df"},
@@ -538,21 +505,11 @@ func (s Settings) CalloutCSS() string {
   align-items: baseline;
 }
 `)
-	for _, c := range calloutColors {
-		fmt.Fprintf(&b, ":root .callout-%s { --callout-color: %s; }\n", c.name, c.dark)
-		fmt.Fprintf(&b, ":root[data-theme=\"light\"] .callout-%s { --callout-color: %s; }\n", c.name, c.light)
+	custom := map[string]string{}
+	for name, c := range s.Callouts {
+		custom[name] = c.Color
 	}
-	names := make([]string, 0, len(s.Callouts))
-	for k := range s.Callouts {
-		names = append(names, k)
-	}
-	sort.Strings(names)
-	for _, k := range names {
-		if c := s.Callouts[k].Color; c != "" {
-			// Beats the built-in rules above in both themes.
-			fmt.Fprintf(&b, ":root[data-theme] .callout-%s { --callout-color: %s; }\n", k, c)
-		}
-	}
+	colorRules(&b, "callout-", "--callout-color", calloutColors, custom)
 	return b.String()
 }
 

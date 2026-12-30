@@ -9,6 +9,7 @@
 // start with what's typed, like vim.
 
 import {ListFiles, Quit, RecentFiles} from '../bindings/katdown/app';
+import {addDialog, el} from './dom';
 import * as help from './help';
 import * as search from './search';
 import * as toc from './toc';
@@ -17,38 +18,20 @@ import * as update from './update';
 const HISTORY_KEY = 'katdown-command-history';
 const HISTORY_MAX = 100;
 
-const overlay = document.createElement('div');
-overlay.id = 'katdown-command';
-overlay.hidden = true;
-overlay.setAttribute('role', 'dialog');
-overlay.setAttribute('aria-label', 'Command');
-
-const panel = document.createElement('div');
-panel.className = 'panel';
-const line = document.createElement('div');
-line.className = 'line';
-const prompt = document.createElement('span');
-prompt.className = 'prompt';
-prompt.textContent = ':';
-const input = document.createElement('input');
+const {overlay, panel} = addDialog('katdown-command', 'Command', () => close());
+const line = el('div', 'line');
+const input = el('input');
 input.type = 'text';
 input.spellcheck = false;
 input.autocomplete = 'off';
 input.setAttribute('aria-label', 'Command');
-line.append(prompt, input);
-const list = document.createElement('ul');
+line.append(el('span', 'prompt', ':'), input);
+const list = el('ul');
 list.setAttribute('role', 'listbox');
-const msg = document.createElement('p');
-msg.className = 'msg';
+const msg = el('p', 'msg');
 panel.append(line, list, msg);
-overlay.append(panel);
-document.body.append(overlay);
-
-// Clicking outside the panel closes it; clicking inside keeps the input focused.
-overlay.addEventListener('mousedown', (e) => {
-    if (e.target === overlay) close();
-    else if (e.target !== input) e.preventDefault();
-});
+// Clicking inside the panel keeps the input focused.
+panel.addEventListener('mousedown', (e) => e.target !== input && e.preventDefault());
 
 // Set by initCommands from main.js.
 let A = {};
@@ -264,31 +247,12 @@ async function suggest() {
 
 function render() {
     list.replaceChildren(...items.map((it, i) => {
-        const li = document.createElement('li');
+        const li = el('li', it.level && `level-${it.level}`);
         li.setAttribute('role', 'option');
-        if (it.level) li.className = `level-${it.level}`;
-        const label = document.createElement('span');
-        label.className = 'label';
-        label.textContent = it.label;
-        li.append(label);
-        if (it.aliases?.length) {
-            const al = document.createElement('span');
-            al.className = 'aliases';
-            al.textContent = it.aliases.join(' ');
-            li.append(al);
-        }
-        if (it.args) {
-            const args = document.createElement('span');
-            args.className = 'args';
-            args.textContent = it.args;
-            li.append(args);
-        }
-        if (it.desc) {
-            const desc = document.createElement('span');
-            desc.className = 'desc';
-            desc.textContent = it.desc;
-            li.append(desc);
-        }
+        li.append(el('span', 'label', it.label));
+        if (it.aliases?.length) li.append(el('span', 'aliases', it.aliases.join(' ')));
+        if (it.args) li.append(el('span', 'args', it.args));
+        if (it.desc) li.append(el('span', 'desc', it.desc));
         li.addEventListener('click', () => {
             if (items[i] !== it) return; // new suggestions are loading
             select(i);

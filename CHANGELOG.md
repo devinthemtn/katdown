@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The Linux and Windows binaries are about 5 MB (20%) smaller: the bundled frontend is stored compressed, without the duplicate font formats and second copy of KaTeX it used to carry.
+
+### Fixed
+
+- `katdown-win` no longer reports an error now and then when katdown exits right away.
+
 ## 2.11.0 — 2026-12-23
 
 ### Added
